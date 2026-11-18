@@ -1,0 +1,29 @@
+# Local environment values; only the placeholder example is shared.
+.env
+.env.*
+!.env.example
+
+# Local secrets and private keys.
+secrets/
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Local logs and generated data.
+*.log
+logs/
+data/local/
+data/raw/
+backups/
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+
+# Operating-system files.
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Add dependency, cache and build-output patterns for the project's stack.
