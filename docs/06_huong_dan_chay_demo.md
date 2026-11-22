@@ -1,0 +1,273 @@
+# Hướng dẫn cài đặt và kiểm thử demo xếp lịch điều dưỡng
+
+> **Dành cho:** thành viên nhóm SC-04 (đã có kiến thức nền về IT, AI) kiểm thử bản demo trên máy cá nhân.
+> **Cập nhật:** 19/11/2026 (thêm `app\setup.bat`, cách tải ZIP, tránh OneDrive).
+> **Thời gian:** cài đặt khoảng 15 phút, kiểm thử khoảng 30 phút.
+> **Đã chạy thử trên:** Ubuntu, Python 3.14. **Chưa chạy thử trên Windows.** Nếu gặp lỗi trên Windows, ghi lại theo mục 6.
+
+Demo xếp lịch trực cho điều dưỡng nội trú Khoa Sản theo file mẫu của khoa. Nhịp mong muốn là D → N → nghỉ → nghỉ theo nhóm. Demo chạy hoàn toàn trên máy của bạn, không gửi dữ liệu ra ngoài.
+
+## 0. Quy định dữ liệu: đọc trước
+
+- **Chỉ dùng dữ liệu giả lập.** Đó là các file trong `data/synthetic/` hoặc file tải từ nút "Tải file mẫu giả lập" trên màn hình.
+- **Không đưa file lịch thật của khoa vào công cụ**, kể cả file đã mã hóa tên. Trong tuần 1–3, chương trình chỉ cho dùng dữ liệu giả lập.
+- Không chụp ảnh màn hình có dữ liệu thật. Không gửi file lịch thật qua Zalo, Drive hay công cụ AI.
+- Khi báo lỗi (mục 6), chỉ đính kèm file giả lập.
+
+---
+
+## 1. Cài đặt trên Windows 10/11
+
+### 1.1. Cài Python (làm một lần)
+
+> **Đã có Python 3.11+?** Bỏ qua mục này, chuyển thẳng tới [1.2. Lấy code](#12-lấy-code).
+
+1. Cài **Python 3.12 trở lên** từ <https://www.python.org/downloads/windows/>, nhớ tích "Add python.exe to PATH".
+2. Kiểm tra trong PowerShell: `py --version`. Nếu gõ `python` mà Windows mở Microsoft Store, xem mục 5.
+
+Không bắt buộc cài Git: có thể tải code dạng ZIP (cách A bên dưới).
+
+### 1.2. Lấy code
+
+> **Không lưu code trong `Documents` hay `Desktop`.** Trên Windows 11 hai thư mục này thường được OneDrive đồng bộ lên cloud: `.venv` dễ hỏng, và đồng bộ dữ liệu lên cloud cá nhân trái quy định của chương trình. Dùng `C:\SC04`.
+
+Repo là **private**. Trước tiên, mở email mời từ GitHub và bấm **Accept**. Chưa có lời mời thì hỏi Khôi.
+
+**Cách A, không cần Git:** đăng nhập GitHub trên trình duyệt, mở trang repo của nhóm, bấm **Code → Download ZIP**. Giải nén vào `C:\SC04`, được thư mục `C:\SC04\SC-04-main`. Muốn lấy bản mới thì tải ZIP lại.
+
+**Cách B, dùng Git** (cài từ <https://git-scm.com/download/win> với tùy chọn mặc định). Khi Git hỏi, đăng nhập GitHub trong cửa sổ trình duyệt hiện ra:
+
+```powershell
+mkdir C:\SC04 -Force; cd C:\SC04
+git clone <địa chỉ repo của nhóm>
+cd SC-04
+```
+
+Nếu đã clone từ trước: `git switch main`, rồi `git pull`.
+
+### 1.3. Cài đặt bằng một lần bấm
+
+Trong thư mục `app`, **bấm đúp `setup.bat`**, hoặc chạy `app\setup.bat` trong PowerShell từ thư mục gốc của repo. Script sẽ:
+
+1. Cảnh báo nếu thư mục nằm trong OneDrive.
+2. Tìm Python 3.11+ (thử `py -3` trước, rồi `python`).
+3. Tạo `.venv` và cài thư viện (lần đầu mất vài phút). Nếu `.venv` cũ bị hỏng, script tạo lại.
+4. Sinh 3 file giả lập vào `data\synthetic\`.
+
+Kết quả mong đợi: cửa sổ in `XONG.` Nếu in `CAI DAT CHUA XONG`, copy nguyên văn thông báo lỗi phía trên và gửi theo mục 6.
+
+<details>
+<summary>Cài bằng tay (nếu không dùng được setup.bat)</summary>
+
+```powershell
+py -3 -m venv .venv
+.venv\Scripts\python.exe -m pip install --upgrade pip
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+foreach ($s in "binh_thuong","thieu_nguoi","lich_tu_xep") {
+  .venv\Scripts\python.exe -m synthetic.generator --scenario $s -o data\synthetic\vao_$s.xlsx
+}
+```
+
+Hướng dẫn gọi thẳng `.venv\Scripts\python.exe` nên không cần activate (tránh lỗi ExecutionPolicy của PowerShell).
+
+</details>
+
+Chuyển sang **mục 3** để kiểm thử.
+
+---
+
+## 2. Cài đặt trên Ubuntu (22.04 / 24.04/ 26.04 LTS)
+
+### 2.1. Cài Python và Git (làm một lần)
+
+> **Đã có Python 3.11+ (kèm `python3-venv`) và Git?** Bỏ qua mục này, chuyển thẳng tới [2.2. Lấy code](#22-lấy-code).
+
+```bash
+sudo apt update
+sudo apt install -y python3 python3-venv python3-pip git
+python3 --version      # cần 3.11 trở lên
+```
+
+### 2.2. Lấy code
+
+> **Đã clone repo rồi?** Chạy `git switch main && git pull` trong thư mục repo, rồi chuyển tới [2.3](#23-tạo-môi-trường-và-cài-thư-viện).
+
+```bash
+cd ~
+git clone <địa chỉ repo của nhóm>
+cd SC-04
+```
+
+Repo là private: xác thực bằng Personal Access Token, SSH key hoặc `gh auth login`.
+
+### 2.3. Tạo môi trường và cài thư viện
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+### 2.4. Sinh file dữ liệu giả lập
+
+```bash
+for s in binh_thuong thieu_nguoi lich_tu_xep; do
+  .venv/bin/python -m synthetic.generator --scenario $s -o data/synthetic/vao_$s.xlsx
+done
+```
+
+---
+
+## 3. Kiểm thử từng bước
+
+Ghi kết quả từng bước vào bảng ở **mục 4**. Các lệnh bên dưới viết theo dạng Ubuntu. Trên Windows, thay `.venv/bin/python` bằng `.venv\Scripts\python.exe` và đổi `/` thành `\` trong đường dẫn.
+
+### Bước 1. Test tự động
+
+```bash
+.venv/bin/python -m pytest -q
+```
+
+**Mong đợi:** dòng cuối là `46 passed`. Mất khoảng 1–1,5 phút. Nếu Windows báo `PermissionError` ở thư mục `pytest-of-...`, chạy thêm `--basetemp .pytest_tmp`.
+
+### Bước 2. Chạy bằng dòng lệnh (3 kịch bản)
+
+**2a. Xếp lịch bình thường**
+
+```bash
+.venv/bin/python -m cli.xep_lich data/synthetic/vao_binh_thuong.xlsx -o data/synthetic/ket_qua_binh_thuong.xlsx
+```
+
+Mong đợi:
+
+- Dòng đầu là `[FEASIBLE]` hoặc `[OPTIMAL]`.
+- Có dòng `Validator độc lập: đạt 10/10 quy tắc bắt buộc`.
+- Máy chạy khoảng 20 giây.
+
+**2b. Thiếu người**
+
+```bash
+.venv/bin/python -m cli.xep_lich data/synthetic/vao_thieu_nguoi.xlsx -o data/synthetic/ket_qua_thieu_nguoi.xlsx
+```
+
+Mong đợi:
+
+- Dòng đầu là `[INFEASIBLE]`.
+- Có lý do: `ngày 11/12 (T.6): chỉ còn 0 người đứng đầu tua được ...`.
+
+**2c. Kiểm tra lịch đã xếp tay**
+
+```bash
+.venv/bin/python -m cli.xep_lich data/synthetic/vao_lich_tu_xep.xlsx --kiem-tra -o data/synthetic/ket_qua_kiem_tra.xlsx
+```
+
+Mong đợi:
+
+- Dòng đầu là `[KIEM_TRA_LOI]`, và có dòng `đạt 6/10 quy tắc bắt buộc`.
+- Liệt kê đủ 4 loại lỗi đã cài sẵn:
+  1. Tua thiếu người.
+  2. Tua thiếu Lead (ngày 01/12).
+  3. NV2 trực N rồi hôm sau trực D (ngày 04/12).
+  4. Chủ nhật 29/11 không có điều dưỡng nội trú nào làm AD (Chủ nhật, ngày lễ cần tối thiểu 1 người).
+
+### Bước 3. Mở file kết quả trong Excel
+
+Mở `data/synthetic/ket_qua_binh_thuong.xlsx` và kiểm tra:
+
+- [ ] Sheet `Tháng 12` giữ đúng bố cục file mẫu của khoa: khối Phòng khám/hành chính, Nội trú, Bên ngoài; cột ngày; cột tổng giờ.
+- [ ] Mỗi ngày có đúng 4 người D và 4 người N. Xem dòng tổng `D`, `N` cuối bảng.
+- [ ] Người nội trú phần lớn đi cùng nhóm với Lead của mình; khi có người nghỉ, người vào thay cùng cọc hoặc lệch 1 cọc (rê chuột vào mã nhân viên trên màn hình để xem cọc). Nhịp D, N, nghỉ, nghỉ không còn là quy tắc.
+- [ ] Mỗi Chủ nhật có ít nhất 1 người nội trú làm AD; số ca CN của mỗi người chênh nhau không quá 1–2.
+- [ ] Màu như file mẫu: cả cột Chủ nhật xanh lá, ô P tím, ô CN xanh dương, ô AD của khối nội trú xanh nhạt. Gõ `P` vào một ô bất kỳ trong Excel: ô tự đổi sang tím (màu theo quy tắc định dạng có điều kiện, không tô cứng).
+- [ ] Ngày HC5 nghỉ (12/12, 14/12): khối nội trú có ít nhất 1 người làm AD bù.
+- [ ] Sheet `Kiem_tra` ghi "Quy tắc bắt buộc đạt: 10/10" và dòng "Lịch này là bản NHÁP…".
+- [ ] Sheet `Thong_ke` có tổng giờ, ca N, ca CN và số Chủ nhật đi làm của từng người.
+
+Đóng Excel trước khi chạy lại lệnh ở bước 2. Excel đang mở file thì công cụ không ghi đè được.
+
+### Bước 4. Màn hình web
+
+Mở màn hình:
+
+- **Ubuntu:** `./app/run.sh`
+- **Windows:** `app\run.bat`
+
+Sau đó mở trình duyệt vào **<http://127.0.0.1:8501>**. Màn hình nền trắng. Để tắt màn hình, quay lại cửa sổ lệnh và bấm `Ctrl + C`.
+
+Các nút chính nằm trên cùng, luôn hiện: **▶️ Xếp lịch giúp tôi**, **⬇️ Tải file Excel**, **➕ Tạo lịch Tháng …**, **↩ Quay lại lịch …**. Ô mở file Excel nằm ngay dưới (bấm để mở ra).
+
+Bảng lịch trên màn hình dùng như Excel: bấm chọn ô rồi gõ mã ca (`AD`, `D`, `N`, `CN`, `P`…) và Enter; kéo chuột hoặc giữ Shift để chọn nhiều ô; bấm tiêu đề ngày để chọn cả cột, bấm mã nhân viên để chọn cả dòng (Ctrl+Space / Shift+Space); kéo ô vuông nhỏ ở góc vùng chọn để điền tiếp; Delete để xóa; Ctrl+Z / Ctrl+Y hoàn tác, làm lại; Ctrl+X / Ctrl+C / Ctrl+V để cắt, chép, dán (dán được từ Excel; dán 1 ô vào vùng chọn thì điền cả vùng); tô màu ghi chú bằng các màu cố định trên thanh công cụ. Chữ xanh dương là ô máy xếp, chữ đen là ô có sẵn hoặc bạn nhập (giữ nguyên khi xếp lại).
+
+| # | Thao tác | Mong đợi |
+| :-- | :-- | :-- |
+| 4.1 | Mở trang khi chưa mở lịch | Tiêu đề "Xếp lịch trực điều dưỡng – Khoa Sản"; thanh nút trên cùng (Xếp lịch và Tải file Excel bị mờ vì chưa có lịch); ô thông báo "Chưa có lịch"; nút **➕ Tạo lịch Tháng …** ghi tên tháng sau |
+| 4.2 | Thanh bên: chọn kịch bản "Bình thường", bấm **📂 Mở kịch bản này** | Hiện bảng lịch tháng 12: đủ 3 khối Phòng khám/hành chính (HCT, HC), Nội trú, Bên ngoài (OUT1–OUT5); màu như file mẫu (cả cột Chủ nhật xanh lá, ô P tím, dòng ngăn khối xanh đậm) |
+| 4.3 | Bấm một ô trống của NV3, gõ `p` rồi Enter. Sau đó gõ `xx` vào ô khác | Ô hiện `P` và tô tím ngay; cột "Tổng số giờ" của NV3 tăng 8h. Mã `XX` bị từ chối, có dòng báo đỏ |
+| 4.4 | Bấm **▶️ Xếp lịch giúp tôi** | Sau khoảng 20 giây: ô xanh "Đã xếp xong … đạt 10/10 quy tắc bắt buộc"; ô `P` vừa gõ giữ nguyên; dòng D, N cuối bảng đều 4; mỗi cột Chủ nhật có ít nhất 1 ô AD (xanh lá nhạt) ở khối nội trú |
+| 4.5 | Xem 2 ngày HC5 nghỉ (12/12, 14/12) | Mỗi ngày có ít nhất 1 người nội trú làm AD bù |
+| 4.6 | Gõ `D` vào ô ngay sau một ca N của ai đó | Ô có góc đỏ, rê chuột thấy lỗi "Sau ca N…"; chỉ số giảm (ví dụ 8/10); tab **✅ Kiểm tra quy tắc** liệt kê lỗi. Bấm Ctrl+Z: lỗi mất |
+| 4.7 | Bấm **⬇️ Tải file Excel** | Tải về file đúng mẫu, có cả phần vừa sửa và 2 sheet Kiem_tra, Thong_ke (như bước 3) |
+| 4.8 | Bấm **➕ Tạo lịch Tháng 1/2027** | Lịch 26/12–25/01 (31 ngày): dòng hành chính đã điền AD, 1/2 theo tuần, dòng nội trú trống, 2 cột xám "tháng trước". Có nút "↩ Quay lại lịch Tháng 12/2026" |
+| 4.9 | Ở lịch tháng 1, bấm **▶️ Xếp lịch giúp tôi** | Đạt 10/10; người trực N ngày 25/12 không đi làm ngày 26/12 (để trống hoặc CN) |
+| 4.10 | Thanh bên: chọn "Thiếu người", mở, xếp lịch | Ô đỏ "Không xếp được lịch", có lý do theo ngày 11/12; bảng giữ nguyên |
+| 4.11 | Thanh bên: chọn "Lịch đã xếp tay, có lỗi", mở | Chỉ số "6/10"; ô lỗi có góc đỏ; tab Kiểm tra liệt kê 4 loại lỗi như bước 2c |
+| 4.12 | **Dữ liệu sai:** mở file mẫu "Bình thường" trong Excel, gõ `XX` vào một ô trống của NV3, lưu, rồi tải lên | Ô đỏ "Dữ liệu đầu vào không hợp lệ", chỉ đúng ô và mã `XX` |
+| 4.13 | **Thao tác như Excel:** bấm tiêu đề ngày 29 (chọn cả cột), Shift+bấm ngày 02 (chọn nhiều cột); bấm mã `NV1` (chọn cả dòng); gõ `D` và `N` vào 2 ô liền nhau, chọn 2 ô đó rồi kéo ô vuông nhỏ ở góc sang phải 4 ô; chép một ô `P`, chọn vùng 2×2, Ctrl+V | Dòng trạng thái ghi "cả cột ngày …", "cả dòng NV1 (cọc 2)"; kéo điền ra D, N, D, N…; dán 1 ô điền cả 4 ô. Ctrl+Z hoàn tác từng bước |
+| 4.14 | **Ngày lễ:** mở file mẫu "Bình thường" trong Excel, tô tím hồng cả cột ngày 02/12 (ví dụ màu `E59EDD`), lưu, tải lên rồi xếp lịch | Dòng chú thích "Ngày lễ (cột tô tím hồng trong file): 02/12"; tiêu đề cột 02 tím hồng; sau khi xếp, ngày 02/12 có ít nhất 1 người nội trú làm AD; tải file Excel về thì cột vẫn tím hồng |
+
+### Bước 5. Đo thời gian (Duyên)
+
+Mục đích là có số đo **trước và sau trên cùng một file giả lập**. Ghi rõ "đo trên dữ liệu giả lập" khi đưa vào hồ sơ.
+
+1. **Xếp tay:** mở `vao_binh_thuong.xlsx`, tự xếp D, N, CN và AD cho 16 người nội trú theo cách khoa đang làm. Bấm giờ từ lúc bắt đầu đến lúc xong. Sau đó tải file lên màn hình (hoặc chạy lệnh ở bước 2c) và ghi lại số lỗi.
+2. **Dùng công cụ:** bấm giờ từ lúc mở trang đến lúc tải được file kết quả về, gồm cả thời gian xem lại lịch.
+3. Ghi vào bảng ở mục 4. Nếu được, nhờ một người không biết code (Điều dưỡng trưởng hoặc người trong khoa) làm thử bước 2 và ghi lại chỗ nào khó hiểu.
+
+---
+
+## 4. Bảng ghi kết quả
+
+Sao chép bảng này vào kênh nội bộ của nhóm. Không đính kèm dữ liệu thật.
+
+| Bước | Đạt / Không đạt | Ghi chú (nếu không đạt: lỗi gì, thông báo lỗi) |
+| :-- | :-- | :-- |
+| Hệ điều hành, phiên bản Python | | ví dụ Windows 11, Python 3.12.7 |
+| 1. Test tự động (46 passed) | | |
+| 2a. Xếp lịch bình thường | | thời gian máy chạy: ... giây |
+| 2b. Thiếu người | | |
+| 2c. Kiểm tra lịch xếp tay | | |
+| 3. File Excel kết quả | | |
+| 4.1 – 4.12 Màn hình web | | ghi số bước không đạt |
+| 5. Xếp tay: thời gian / số lỗi | | ... phút / ... lỗi |
+| 5. Dùng công cụ: thời gian | | ... phút |
+| Góp ý về giao diện, câu chữ | | |
+
+---
+
+## 5. Lỗi thường gặp
+
+| Hiện tượng | Cách xử lý |
+| :-- | :-- |
+| Windows: `'python' is not recognized`, hoặc gõ `python` thì mở Microsoft Store | Dùng `py` thay cho `python`. Hoặc vào **Settings → Apps → Advanced app settings → App execution aliases**, tắt `python.exe` và `python3.exe`, rồi mở lại cửa sổ lệnh. Nếu vẫn lỗi: cài lại Python và tích "Add python.exe to PATH" |
+| Windows: `git clone` báo `Repository not found` | Chưa bấm **Accept** lời mời vào repo, hoặc Git đăng nhập bằng tài khoản khác. Dùng cách A (Download ZIP) ở mục 1.2 |
+| Windows: lỗi lạ khi cài, đường dẫn có `OneDrive` | Chuyển thư mục sang `C:\SC04`, xóa `.venv`, chạy lại `app\setup.bat` |
+| Ubuntu: `ensurepip is not available` | `sudo apt install python3-venv`, rồi xóa thư mục `.venv` và tạo lại |
+| `pip install` báo lỗi mạng hoặc proxy | Thử mạng khác (không dùng mạng nội bộ bệnh viện), rồi chạy lại lệnh cài |
+| `ModuleNotFoundError: No module named 'roster_core'` | Bạn chưa đứng ở thư mục gốc của repo (thư mục có `requirements.txt`). Chuyển vào đó rồi chạy lại |
+| `Permission denied` khi ghi file kết quả | Đang mở file đó trong Excel. Đóng Excel rồi chạy lại |
+| Màn hình web báo cổng 8501 đang dùng | Ubuntu: `PORT=8502 ./app/run.sh`. Windows: `set PORT=8502` rồi `app\run.bat`. Mở `http://127.0.0.1:8502` |
+| Windows: `app\run.bat` không chạy | Chạy thẳng: `.venv\Scripts\streamlit.exe run app\streamlit_app.py --server.address 127.0.0.1 --browser.gatherUsageStats false --theme.base light` |
+| Màn hình nền tối | Mở bằng `app\run.bat` hoặc `./app/run.sh` (đã đặt nền trắng), hoặc vào menu ⋮ → Settings → chọn Light |
+| Bảng lịch không hiện, chỉ có các nút | Trình duyệt quá cũ. Dùng Chrome hoặc Edge bản mới |
+| Xếp lịch lâu hơn 1 phút | Ghi lại cấu hình máy. Giảm "Thời gian tối đa" ở thanh bên |
+
+---
+
+## 6. Báo lỗi
+
+Gửi cho Khôi (qua kênh nội bộ của nhóm) các thông tin sau:
+
+1. Hệ điều hành và phiên bản Python (`python --version`).
+2. Bước nào không đạt (theo số bước ở mục 3).
+3. Thông báo lỗi: copy nguyên văn chữ trong cửa sổ lệnh hoặc trên màn hình.
+4. Nếu lỗi liên quan tới một file cụ thể, đính kèm **file giả lập** đó. Không gửi file lịch thật.

@@ -1,12 +1,23 @@
-# Mẫu dự án
+# SC-04: hỗ trợ xếp lịch trực
 
-Mẫu khởi đầu chung cho các dự án demo và MVP. Mẫu không yêu cầu công nghệ cụ thể.
+Công cụ chạy offline giúp người xếp lịch lập và kiểm tra lịch trực điều dưỡng theo các quy tắc của khoa. Công cụ đọc và ghi file Excel theo mẫu lịch đang dùng. Bộ giải là OR-Tools CP-SAT, chạy theo quy tắc, không dùng AI. **Toàn bộ dữ liệu trong repo là dữ liệu giả lập.**
 
 ## Thông tin dự án
 
-- Mã nhóm: `<MÃ-NHÓM>`
-- Mô tả demo: `<Mô tả chức năng bằng thông tin được phép chia sẻ>`
-- Trạng thái: `Khởi tạo`
+- Mã nhóm: `SC-04`
+- Mô tả demo: xếp lịch trực điều dưỡng nội trú trên dữ liệu giả lập. Có màn hình sửa lịch như Excel, bộ kiểm tra quy tắc độc lập, và xuất file Excel.
+- Trạng thái: `Prototype`
+
+### Thành viên và người hướng dẫn
+
+| Thành viên | Vai trò |
+| :-- | :-- |
+| **Phạm Đình Bảo Khôi** | Tech Lead: Git repo, quản lý tiến độ. Đầu mối KHTH: ràng buộc phía KHTH. Kiểm tra bản thử. Hồ sơ đề xuất, báo cáo tuần, sign-off, checkpoint mentor. |
+| **Hoàng Quốc Dũng** | Đầu mối Kế toán: làm bản thử (solver OR-Tools, đọc/ghi Excel) và dữ liệu giả lập. |
+| **Lê Thị Duyên** | Đầu mối Khoa Sản: khảo sát quy trình, làm rõ ràng buộc, kiểm tra bản thử, đo trước/sau. |
+
+- **Người hướng dẫn tại khoa:** Phạm Thị Thu Trang (Trưởng Phòng Kế toán), Chu Thanh Sơn (Trưởng Phòng KHTH), Thái Bằng (Trưởng Khoa Sản).
+- **Mentor VinUni:** Nguyễn Vũ Linh (CECS). **Lead cơ sở:** Phạm Văn Thành.
 - Phiên bản template: `1.1`
 
 Chỉ dùng mã nhóm và mô tả chung. Danh sách thành viên, tên đơn vị, tài liệu nội bộ và bảng đối chiếu dự án được quản lý riêng ngoài repository.
@@ -64,19 +75,64 @@ Checklist này là hướng dẫn kiểm tra thủ công, không tự động qu
 
 ## Cài đặt
 
-`<Ghi công nghệ, phiên bản cần thiết và lệnh cài đặt thực tế>`
+Cần Python 3.11 trở lên. Chạy các lệnh dưới đây ở thư mục gốc của repo. Ứng dụng không cần biến môi trường, nên không cần file `.env`.
+
+| Hệ điều hành | Cài đặt (một lần) |
+| :-- | :-- |
+| Windows | bấm đúp `app\setup.bat` (tạo `.venv`, cài thư viện, sinh dữ liệu giả lập) |
+| Ubuntu / macOS | xem các lệnh bên dưới |
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+for s in binh_thuong thieu_nguoi lich_tu_xep; do
+  .venv/bin/python -m synthetic.generator --scenario $s -o data/synthetic/vao_$s.xlsx
+done
+```
 
 ## Chạy demo
 
-`<Ghi lệnh chạy và cách sử dụng với dữ liệu giả>`
+- **Màn hình web:** chạy `./app/run.sh` (Windows: `app\run.bat`), rồi mở `http://127.0.0.1:8501`. Màn hình chỉ mở trên máy này và không gửi thống kê sử dụng. Ở thanh bên, chọn một kịch bản giả lập, bấm **Xếp lịch giúp tôi**, rồi **Tải file Excel**.
+- **Dòng lệnh:**
+
+```bash
+.venv/bin/python -m cli.xep_lich data/synthetic/vao_binh_thuong.xlsx -o data/synthetic/ket_qua_binh_thuong.xlsx
+.venv/bin/python -m cli.xep_lich data/synthetic/vao_thieu_nguoi.xlsx -o data/synthetic/ket_qua_thieu_nguoi.xlsx
+.venv/bin/python -m cli.xep_lich data/synthetic/vao_lich_tu_xep.xlsx --kiem-tra -o data/synthetic/ket_qua_kiem_tra.xlsx
+```
+
+Ba kịch bản cho kết quả sau:
+
+| Kịch bản | Kết quả |
+| :-- | :-- |
+| Bình thường | Xếp được lịch trong khoảng 20 giây, đạt 10/10 quy tắc bắt buộc |
+| Thiếu người | Báo không xếp được, nêu ngày và lý do |
+| Lịch xếp tay | Chế độ kiểm tra, tìm ra 4 lỗi đã cài sẵn |
+
+Từng bước chi tiết và cách xử lý lỗi: [docs/06_huong_dan_chay_demo.md](docs/06_huong_dan_chay_demo.md).
 
 ## Kiểm tra
 
-`<Ghi lệnh kiểm thử hoặc các bước kiểm tra chức năng thực tế>`
+```bash
+.venv/bin/python -m pytest -q
+```
+
+Kết quả đúng là 46 test pass, mất khoảng 1–1,5 phút. Nếu Windows báo `PermissionError`, thêm `--basetemp .pytest_tmp`.
 
 ## Cấu trúc thư mục
 
-`<Mô tả các thư mục sau khi bổ sung mã nguồn>`
+```text
+roster_core/      Lõi xếp lịch: ràng buộc CP-SAT, mục tiêu, giải thích khi vô nghiệm,
+                  validator độc lập (không import code solver), thống kê, kỳ lịch
+io_excel/         Đọc và ghi file Excel theo mẫu lịch, giữ công thức và màu
+cli/xep_lich.py   Chạy bằng dòng lệnh (--kiem-tra để kiểm tra lịch có sẵn)
+app/              Màn hình Streamlit, bảng sửa như Excel (grid/), setup.bat, run.bat, run.sh
+rulesets/         Quy tắc và trọng số (khoa_san_dieu_duong.json)
+synthetic/        Sinh dữ liệu giả lập
+data/synthetic/   File giả lập do generator sinh ra
+tests/            Test tự động
+docs/             02 = đặc tả quy tắc, 04 = câu hỏi mở, 06 = hướng dẫn cài và kiểm thử
+report/           Báo cáo tuần 1–3, câu hỏi còn mở cho khoa, đối chiếu tài liệu với ruleset
+```
 
 ## Dữ liệu và cấu hình
 

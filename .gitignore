@@ -27,3 +27,15 @@ Thumbs.db
 Desktop.ini
 
 # Add dependency, cache and build-output patterns for the project's stack.
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.pytest_tmp/
+
+# Excel: only freshly generated synthetic files are shared
+*.xlsx
+!data/synthetic/*.xlsx
+~$*.xlsx

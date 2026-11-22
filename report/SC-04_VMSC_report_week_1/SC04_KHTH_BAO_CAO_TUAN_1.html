@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Báo cáo tuần 1 - SC-04</title>
+<style>
+/* ===== CHỈNH MÀU HEADING Ở ĐÂY ===== */
+:root {
+  --h1-color: #1f4e79;
+  --h1-border: #1f4e79;
+  --h2-color: #2e75b6;
+  --h3-color: #c55a11;
+  --h4-color: #548235;
+  --text: #222;
+  --bg: #fff;
+  --muted: #666;
+  --table-head-bg: #e8f0f8;
+  --table-border: #c9d3dd;
+  --todo-bg: #fff2cc;
+  --todo-text: #7f4f00;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --h1-color: #7fb2e5; --h1-border: #7fb2e5; --h2-color: #9cc5ee;
+    --h3-color: #f0a46b; --h4-color: #a3d17f;
+    --text: #e6e6e6; --bg: #181a1d; --muted: #a0a0a0;
+    --table-head-bg: #26303b; --table-border: #3a4651;
+    --todo-bg: #4a3b10; --todo-text: #ffd98a;
+  }
+}
+/* ==================================== */
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { color: var(--h1-color); border-bottom: 3px solid var(--h1-border); padding-bottom: 6px; margin-top: 2.2em; font-size: 1.6rem; }
+main > h1:first-child { margin-top: 0; font-size: 1.9rem; }
+h2 { color: var(--h2-color); margin-top: 1.8em; font-size: 1.3rem; }
+h3 { color: var(--h3-color); font-size: 1.1rem; }
+h4 { color: var(--h4-color); }
+hr { border: 0; border-top: 1px solid var(--table-border); margin: 2em 0; }
+blockquote { margin: 1em 0; padding: 8px 16px; border-left: 4px solid var(--h2-color); color: var(--muted); background: var(--table-head-bg); border-radius: 0 6px 6px 0; }
+blockquote p { margin: .4em 0; }
+.tbl { overflow-x: auto; margin: 1em 0; }
+table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+th, td { border: 1px solid var(--table-border); padding: 6px 10px; vertical-align: top; text-align: left; }
+th { background: var(--table-head-bg); }
+code { background: var(--table-head-bg); padding: 1px 5px; border-radius: 4px; font-size: .9em; }
+pre.mermaid { background: var(--table-head-bg); padding: 12px; border-radius: 6px; overflow-x: auto; text-align: center; font-size: .85rem; }
+mark.todo { background: var(--todo-bg); color: var(--todo-text); padding: 0 4px; border-radius: 3px; font-weight: 600; }
+@media print { mark.todo { -webkit-print-color-adjust: exact; print-color-adjust: exact; } pre.mermaid { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<main>
+<h1><strong>BÁO CÁO TUẦN 1</strong> — KHẢO SÁT HIỆN TRƯỜNG &amp; ĐẶC TẢ BÀI TOÁN</h1>
+<p><strong>Chương trình:</strong> Vinmec AI Exploration Sprint 6 Tuần (VinUni x Vinmec)</p>
+<p><strong>Đơn vị thực tập:</strong> Khoa / Phòng / Trung tâm: Kế toán - KHTH - Sản</p>
+<p><strong>Tên/mã nhóm thực tập:</strong> SC-04.
+<strong>Cơ sở:</strong> <strong>VMSC</strong></p>
+<p><strong>Danh sách thành viên:</strong></p>
+<ol>
+<li>Hoàng Quốc Dũng - <strong>2A202602523</strong> - <mark class="todo">[THIẾU: vai trò]</mark></li>
+<li>Phạm Đình Bảo Khôi - <strong>2A202602434</strong> - <mark class="todo">[THIẾU: vai trò]</mark></li>
+<li>Lê Thị Duyên - <strong>2A202602411</strong> - <mark class="todo">[THIẾU: vai trò]</mark></li>
+</ol>
+<p><strong>Mentor phụ trách:</strong> <mark class="todo">[THIẾU: tên + chức danh mentor tại khoa]</mark>; mentor tại VinUni (nếu có): <mark class="todo">[THIẾU]</mark></p>
+<p><strong>Lead cơ sở phụ trách:</strong> <mark class="todo">[THIẾU]</mark></p>
+<hr />
+<h1><strong>PHẦN 1: NHẬT KÝ QUAN SÁT LÂM SÀNG (TỐI THIỂU ≥ 2 BUỔI)</strong></h1>
+<blockquote>
+<p><mark class="todo">[THIẾU toàn phần]</mark> Ghi chép hiện có chỉ chứa nội dung phỏng vấn, chưa có nhật ký quan sát buổi nào. Cần bổ sung ít nhất 2 buổi theo mẫu bên dưới.</p>
+<p>Thông tin bối cảnh có trong ghi chép (chưa phải nhật ký quan sát): đơn vị có <strong>giao ban trực tiếp vào sáng thứ Hai và thứ Năm</strong>, và <strong>giao ban online qua Teams</strong> với Trưởng Khoa / Trưởng Phòng / Trưởng Điều dưỡng… Nếu nhóm đã dự giao ban, có thể dùng làm Buổi quan sát 1.</p>
+</blockquote>
+<h2><strong>Buổi quan sát 1:</strong></h2>
+<ul>
+<li><strong>Thời gian:</strong> <mark class="todo">[THIẾU]</mark></li>
+<li><strong>Địa điểm / Phòng chức năng:</strong> <mark class="todo">[THIẾU]</mark></li>
+<li><strong>Người thực hiện quan sát:</strong> <mark class="todo">[THIẾU]</mark></li>
+<li><strong>Mô tả bối cảnh:</strong> <mark class="todo">[THIẾU]</mark></li>
+<li><strong>Dòng thời gian hoạt động (Timeline log):</strong> <mark class="todo">[THIẾU]</mark></li>
+<li><strong>Hành vi phi ngôn ngữ &amp; Thao tác vật lý:</strong> <mark class="todo">[THIẾU]</mark></li>
+</ul>
+<h2><strong>Buổi quan sát 2:</strong></h2>
+<ul>
+<li><strong>Thời gian:</strong> <mark class="todo">[THIẾU]</mark></li>
+<li><strong>Địa điểm / Phòng chức năng:</strong> <mark class="todo">[THIẾU]</mark></li>
+<li><strong>Người thực hiện quan sát:</strong> <mark class="todo">[THIẾU]</mark></li>
+<li><strong>Mô tả bối cảnh:</strong> <mark class="todo">[THIẾU]</mark></li>
+<li><strong>Dòng thời gian hoạt động (Timeline log):</strong> <mark class="todo">[THIẾU]</mark></li>
+<li><strong>Hành vi phi ngôn ngữ &amp; Thao tác vật lý:</strong> <mark class="todo">[THIẾU]</mark></li>
+</ul>
+<hr />
+<h1><strong>PHẦN 2: GHI CHÉP PHỎNG VẤN (3 - 5 NGƯỜI, ≥ 2 VAI TRÒ)</strong></h1>
+<p><em>Ghi chú chung: ghi chép gốc chỉ lưu phần phản hồi của người được phỏng vấn, không lưu câu hỏi nhóm đã hỏi và không lưu thời lượng. Phản hồi bên dưới được sắp lại theo 3 nhóm câu hỏi của mẫu. Các cột &quot;câu hỏi&quot; và &quot;thời lượng&quot; cần nhóm bổ sung.</em></p>
+<h2><strong>Người được phỏng vấn 1: Cán bộ nhân viên (CBNV) hành chính 1</strong></h2>
+<ul>
+<li><strong>Vai trò chuyên môn:</strong> CBNV hành chính</li>
+<li><strong>Thời lượng trao đổi:</strong> <mark class="todo">[THIẾU]</mark></li>
+<li><strong>Các câu hỏi &amp; Phản hồi thực tế:</strong>
+<ul>
+<li><em>Câu hỏi 1 (Về công việc tốn thời gian nhất):</em> <strong>Công việc nào của chị có tính chất lặp lại, tốn nhiều thời gian</strong>
+-&gt; <em>Phản hồi:</em> Việc tốn thời gian nhất là làm báo cáo.
+<ul>
+<li><strong>Báo cáo ngày</strong> làm trên Excel: lấy thông tin từ nhiều sheet về một sheet tổng hợp rồi gửi file báo cáo. Việc này <strong>mất cả buổi sáng</strong>.</li>
+<li><strong>Báo cáo tuần/tháng</strong> làm trên một web khác, dùng một cơ sở dữ liệu khác (dùng SQL, có dashboard). Dữ liệu chọn theo EMR rồi xuất ra file XLSX.</li>
+<li><strong>Nhập tay dữ liệu chứng chỉ hành nghề:</strong> khoảng 1-2 tuần nhận một lần, mỗi lần mất khoảng <strong>1 tiếng</strong>.</li>
+<li><strong>Ghi chép nội dung cuộc họp</strong> để làm báo cáo và biên bản.</li>
+</ul>
+</li>
+<li><em>Câu hỏi 2 (Về sự cố/trục trặc cụ thể đã xảy ra gần nhất):</em> <mark class="todo">[THIẾU: câu hỏi thực tế]</mark>
+-&gt; <em>Phản hồi:</em> <mark class="todo">[THIẾU: chưa có sự cố cụ thể trong ghi chép]</mark></li>
+<li><em>Câu hỏi 3 (Về cách họ đang tự khắc phục hiện tại):</em> <mark class="todo">[THIẾU: câu hỏi thực tế]</mark>
+-&gt; <em>Phản hồi:</em> Hiện làm thủ công như mô tả ở trên. Với <strong>đặc quyền y tế</strong>: bác sĩ gửi yêu cầu khoảng vài năm một lần, Phòng nhận hồ sơ, đối chiếu, duyệt và lưu trữ.</li>
+</ul>
+</li>
+<li><strong>Trích dẫn nguyên văn ấn tượng:</strong> <mark class="todo">[THIẾU]</mark></li>
+</ul>
+<h2><strong>Người được phỏng vấn 2: Trưởng phòng</strong></h2>
+<ul>
+<li><strong>Vai trò chuyên môn:</strong> Trưởng phòng</li>
+<li><strong>Thời lượng trao đổi:</strong> <strong>30 phút</strong></li>
+<li><strong>Các câu hỏi &amp; Phản hồi thực tế:</strong>
+<ul>
+<li><em>Câu hỏi 1 (Về công việc tốn thời gian nhất):</em> <strong>Công việc nào của chị có tính chất lặp lại, tốn nhiều thời gian</strong>
+-&gt; <em>Phản hồi:</em> Có hai nhóm việc.
+<ul>
+<li><strong>Công văn qua email Outlook.</strong> Với mỗi công văn PDF, Trưởng phòng phải đọc và tóm tắt văn bản, phân loại độ khẩn cấp, xác định deadline và xác định phối hợp với Khoa/Phòng nào.</li>
+<li><strong>Mail hỏi về pháp lý.</strong> Bác sĩ gửi mail hỏi (ví dụ về hồ sơ phân công…). Trưởng phòng phải tự tìm tài liệu trên mạng, từ nguồn uy tín và là bản mới nhất, rồi mới trả lời. Phần <strong>tốn thời gian suy nghĩ để trả lời mail</strong> chính là việc tìm và kiểm tra tài liệu.</li>
+</ul>
+</li>
+<li><em>Câu hỏi 2 (Về sự cố/trục trặc cụ thể đã xảy ra gần nhất):</em> <mark class="todo">[THIẾU: câu hỏi thực tế]</mark>
+-&gt; <em>Phản hồi:</em>
+<ul>
+<li>Nhiều đầu việc quản lý trên Excel, khó theo dõi nên <strong>quên deadline</strong>. Ví dụ các mảng: quản lý hoạt động chuyên môn y vụ (lập kế hoạch, biên bản, sắp xếp lịch trực), quản lý hồ sơ bệnh án, BHYT.</li>
+<li>Ví dụ về tra cứu tài liệu: cần tìm &quot;phụ lục 6 về tên khoa&quot; trong một tài liệu của Bộ Y tế. Đã từng thử hỏi một công cụ hỏi-đáp tự động, kết quả <strong>sai, nhớ nhầm, bịa</strong>.</li>
+</ul>
+</li>
+<li><em>Câu hỏi 3 (Về cách họ đang tự khắc phục hiện tại):</em> <strong>cách giải quyết vấn đề hiện tại của anh/chị là gì?</strong>
+-&gt; <em>Phản hồi:</em> Tự tìm và research tài liệu pháp lý, bộ luật trên mạng để trả lời. Ví dụ mẫu bệnh án theo yêu cầu của Bộ Y tế: phải xác định được tài liệu mới nhất và nguồn của nó.</li>
+</ul>
+</li>
+<li><strong>Trích dẫn nguyên văn ấn tượng:</strong> <strong>&quot;Mỗi lần đọc mail, phải tốn thời gian suy nghĩ, trả lời câu hỏi về pháp lý. Nhiều đầu việc trên Excel, không nhớ nổi deadline&quot;</strong></li>
+</ul>
+<h2><strong>Người được phỏng vấn 3: CBNV 2 (quản lý báo cáo kho và kho hồ sơ bệnh án - HSBA)</strong></h2>
+<ul>
+<li><strong>Vai trò chuyên môn:</strong> CBNV hành chính phụ trách báo cáo kho và kho HSBA</li>
+<li><strong>Thời lượng trao đổi:</strong> <strong>30 phút</strong>; có cập nhật thêm ngày 31/10 và 02/11</li>
+<li><strong>Các câu hỏi &amp; Phản hồi thực tế:</strong>
+<ul>
+<li><em>Câu hỏi 1 (Về công việc tốn thời gian nhất):</em> <strong>công việc tốn thời gian nhất của chị hiện tại, liên quan đến giấy tờ là gì</strong>
+-&gt; <em>Phản hồi:</em>
+<ul>
+<li><strong>Báo cáo kho hàng tháng:</strong> đối chiếu bảng và cột của từng sheet trong file 1, rồi nhập sang file 2.</li>
+<li><strong>Quản lý kho HSBA.</strong> Mỗi lần bệnh nhân nhập viện thì tạo mới một HSBA, gồm: tên, ngày sinh, ngày vào/ra, bác sĩ điều trị, chuyên khoa. Một bệnh nhân khám lại nhiều lần thì có nhiều mã HSBA. Khi các Khoa yêu cầu tìm hồ sơ, nhân viên phải:
+<ul>
+<li>dán mã HSBA tương ứng lên các quyển sổ HSBA (dán theo tên và ngày vào/ra);</li>
+<li>đối chiếu dữ liệu trên Excel hoặc web <code>bi.vinmec.com</code>;</li>
+<li>mở file, xem giấy ra viện để biết hồ sơ thuộc Khoa nào và phân loại;</li>
+<li>kiểm tra hồ sơ nào bị thiếu, rồi báo cáo lại Trưởng phòng.</li>
+</ul>
+</li>
+<li><strong>Tổng hợp thông tin từ mail để làm báo cáo.</strong> Mỗi mail một định dạng khác nhau, không thống nhất.</li>
+</ul>
+</li>
+<li><em>Câu hỏi 2 (Về sự cố/trục trặc cụ thể đã xảy ra gần nhất):</em> <mark class="todo">[THIẾU: câu hỏi thực tế]</mark>
+-&gt; <em>Phản hồi:</em>
+<ul>
+<li>Cập nhật 31/10: đã được hỗ trợ bằng hàm Excel, nhưng bị chặn với hàm phức tạp, hệ thống báo &quot;quá nhiều điều kiện trong một hàm&quot;.</li>
+<li>Khách đã ra viện 1 hoặc vài ngày, nhân viên lâm sàng cần tìm lại HSBA để bổ sung thông tin nhưng không tìm được, nên <strong>tự lập hồ sơ mới</strong>. Hậu quả: <strong>trùng lặp HSBA</strong> và nhiều HSBA không tìm thấy.</li>
+</ul>
+</li>
+<li><em>Câu hỏi 3 (Về cách họ đang tự khắc phục hiện tại):</em> <mark class="todo">[THIẾU: câu hỏi thực tế]</mark>
+-&gt; <em>Phản hồi:</em> Đối chiếu số lượng hồ sơ giấy với hồ sơ trên web <code>bi.vinmec.com</code>. HSBA đang lưu giấy, chưa có hoặc chưa đồng bộ bản điện tử trên web.</li>
+</ul>
+</li>
+<li><strong>Trích dẫn nguyên văn ấn tượng:</strong> <mark class="todo">[THIẾU]</mark> (câu duy nhất ghi nguyên văn là thông báo lỗi của Excel: &quot;quá nhiều đk, trong 1 hàm&quot;, không phải lời người được phỏng vấn)</li>
+</ul>
+<h2><strong>Người được phỏng vấn 4: CBNV 3 (quản lý BHYT)</strong></h2>
+<ul>
+<li><strong>Vai trò chuyên môn:</strong> CBNV hành chính phụ trách quản lý BHYT</li>
+<li><strong>Thời lượng trao đổi:</strong> <mark class="todo">[THIẾU]</mark></li>
+<li><strong>Các câu hỏi &amp; Phản hồi thực tế:</strong>
+<ul>
+<li><em>Câu hỏi 1 (Về công việc tốn thời gian nhất):</em> <mark class="todo">[THIẾU: câu hỏi thực tế]</mark>
+-&gt; <em>Phản hồi:</em> Công tác lưu trữ hồ sơ không quy củ, tìm lại hồ sơ mất thời gian. Xử lý giấy chứng nhận BHXH có 2 cách làm, qua nhiều phần mềm và nhiều bước, và phải gửi qua HO.</li>
+<li><em>Câu hỏi 2 (Về sự cố/trục trặc cụ thể đã xảy ra gần nhất):</em> <mark class="todo">[THIẾU: câu hỏi thực tế]</mark>
+-&gt; <em>Phản hồi:</em> VIS không đồng bộ thông tin sang cổng giám định BHYT, nên phải nhập tay lại dữ liệu.</li>
+<li><em>Câu hỏi 3 (Về cách họ đang tự khắc phục hiện tại):</em> <mark class="todo">[THIẾU: câu hỏi thực tế]</mark>
+-&gt; <em>Phản hồi:</em> Quy trình hiện tại: bác sĩ dưới Khoa nhập thông tin trên VIS, sau đó đẩy lên cổng BHXH. Cổng giám định BHYT yêu cầu có USB (chữ ký số); khi có chữ ký số thì các thông tin được điền sẵn.</li>
+</ul>
+</li>
+<li><strong>Trích dẫn nguyên văn ấn tượng:</strong> <strong>&quot;quy trình làm việc phức tạp, sử dụng nhiều phần mềm, hệ thống&quot;</strong></li>
+</ul>
+<h2><strong>Người được phỏng vấn 5: CBNV 4 (quản lý kỹ thuật, dịch vụ bệnh viện)</strong></h2>
+<ul>
+<li><strong>Vai trò chuyên môn:</strong> CBNV hành chính phụ trách quản lý kỹ thuật và dịch vụ bệnh viện</li>
+<li><strong>Thời lượng trao đổi:</strong> <mark class="todo">[THIẾU]</mark>; có cập nhật thêm ngày 04/11</li>
+<li><strong>Các câu hỏi &amp; Phản hồi thực tế:</strong>
+<ul>
+<li><em>Câu hỏi 1 (Về công việc tốn thời gian nhất):</em> <mark class="todo">[THIẾU: câu hỏi thực tế]</mark>
+-&gt; <em>Phản hồi:</em> Thẩm định danh mục kỹ thuật (DMKT) và pháp lý dựa trên Thông tư 23, làm việc với <strong>tất cả</strong> các Khoa/Phòng liên quan. Gửi các Khoa DMKT theo TT23, phân loại theo TT50 (theo phụ lục của TT50) và phân loại các quy trình phẫu thuật thủ thuật (PTTT). Mục đích là <strong>tránh bị xuất toán BHYT</strong>.</li>
+<li><em>Câu hỏi 2 (Về sự cố/trục trặc cụ thể đã xảy ra gần nhất):</em> <mark class="todo">[THIẾU: câu hỏi thực tế]</mark>
+-&gt; <em>Phản hồi:</em>
+<ul>
+<li>Khi gửi file Master Data cho các Khoa/Phòng, họ <strong>sửa, xóa, đổi cấu trúc file</strong>, nên dữ liệu bị rời rạc và mất cấu trúc.</li>
+<li>Lọc xem Khoa CTCH có những danh mục nào theo TT23: file gồm mã kỹ thuật, tên kỹ thuật, phân loại PTTT. Cách lọc là tìm tên có từ khóa chuyên ngành. Có khoảng <strong>9.000 tên kỹ thuật</strong>, một tên có thể được nhiều Khoa dùng. DMKT dùng nhiều thì dễ tìm, dùng ít thì <strong>có thể bị bỏ sót</strong>.</li>
+<li>Ví dụ: Khoa Tim, PTCS, PTTK dùng chung một DMKT, cần liệt kê ra vì liên quan đến BHYT.</li>
+</ul>
+</li>
+<li><em>Câu hỏi 3 (Về cách họ đang tự khắc phục hiện tại):</em> <mark class="todo">[THIẾU: câu hỏi thực tế]</mark>
+-&gt; <em>Phản hồi:</em> Gửi file Master Data qua mail cho các Khoa, sau đó tổng hợp dữ liệu và viết báo cáo; lọc thủ công theo từ khóa.</li>
+</ul>
+</li>
+<li><strong>Trích dẫn nguyên văn ấn tượng:</strong> <mark class="todo">[THIẾU]</mark></li>
+</ul>
+<hr />
+<h1><strong>PHẦN 3: BẢN ĐỒ QUY TRÌNH (CLINICAL PROCESS MAP)</strong></h1>
+<blockquote>
+<p>Nhóm <strong>chưa chọn quy trình trọng tâm</strong> (xem Phần 4). Dưới đây là 3 quy trình đã có đủ thông tin để vẽ sơ đồ. Cần giữ lại quy trình được chọn và bổ sung thời gian từng bước. Thứ tự một số bước được suy ra từ ghi chép, đã đánh dấu.</p>
+</blockquote>
+<h2><strong>Quy trình A: Xử lý công văn đến qua email Outlook</strong></h2>
+<ul>
+<li><strong>Ranh giới quy trình:</strong>
+<ul>
+<li><em>Điểm bắt đầu:</em> Email công văn (từ Sở Y tế hoặc đối tác) đến hộp thư Outlook của bệnh viện.</li>
+<li><em>Điểm kết thúc:</em> Thông tin công văn được nhập vào Excel và xác định Khoa/Phòng phụ trách.</li>
+</ul>
+</li>
+<li><strong>Sơ đồ quy trình (Flowchart):</strong></li>
+</ul>
+<pre class="mermaid">flowchart TD
+    A[Email công văn đến Outlook] --&gt; B[Cán bộ văn thư mở Outlook, thấy email mới]
+    B --&gt; C[Tải file PDF]
+    C --&gt; D[Mở file, đọc lướt để xem cơ quan nào gửi]
+    D --&gt; E[Xác định việc giao cho Khoa/Phòng nào]
+    E --&gt; F[Gõ lại thông tin vào Excel]
+    F --&gt; G[Trưởng phòng đọc, tóm tắt, phân loại độ khẩn cấp, xác định deadline, xác định phối hợp Khoa/Phòng]
+</pre>
+<ul>
+<li><strong>Phân rã các bước chính:</strong>
+<ul>
+<li><em>Bước 1:</em> Cán bộ văn thư mở Outlook, thấy email mới. Công cụ: Outlook.</li>
+<li><em>Bước 2:</em> Tải file PDF và mở đọc lướt để biết cơ quan gửi.</li>
+<li><em>Bước 3:</em> Xác định công việc thuộc Khoa/Phòng nào (hiện là suy đoán của người đọc).</li>
+<li><em>Bước 4:</em> Gõ lại thông tin vào Excel. Công cụ: Excel.</li>
+<li><em>Bước 5:</em> Trưởng phòng đọc, tóm tắt, phân loại độ khẩn cấp, xác định deadline và các Khoa/Phòng cần phối hợp. <mark class="todo">[CẦN XÁC NHẬN: bước này diễn ra trước hay sau các bước 1-4, và ai thực hiện việc báo cho Khoa/Phòng]</mark></li>
+</ul>
+</li>
+<li><strong>Thời gian chu kỳ (Cycle Time):</strong> <mark class="todo">[THIẾU: thời gian trung bình cho một công văn và thời gian chờ giữa các bước]</mark>. Ghi chép có nêu &quot;lặp lại 30-50 lần/ngày&quot; nhưng con số này nằm ở cột ý tưởng, <strong>chưa chắc là số liệu đo từ phỏng vấn, cần kiểm chứng</strong> trước khi đưa vào báo cáo.</li>
+</ul>
+<h2><strong>Quy trình B: Trả lời mail hỏi về pháp lý</strong></h2>
+<ul>
+<li><strong>Ranh giới quy trình:</strong>
+<ul>
+<li><em>Điểm bắt đầu:</em> Bác sĩ gửi mail hỏi (ví dụ về hồ sơ phân công…).</li>
+<li><em>Điểm kết thúc:</em> Trưởng phòng gửi mail trả lời nêu căn cứ và điều kiện triển khai.</li>
+</ul>
+</li>
+<li><strong>Sơ đồ quy trình (Flowchart):</strong></li>
+</ul>
+<pre class="mermaid">flowchart TD
+    A[Bác sĩ gửi mail hỏi về pháp lý] --&gt; B[Trưởng phòng đọc yêu cầu]
+    B --&gt; C[Tự tìm tài liệu pháp lý, bộ luật trên mạng]
+    C --&gt; D[Chọn nguồn uy tín, tài liệu mới nhất]
+    D --&gt; E[Xác định căn cứ điều luật, được phép hay không, điều kiện triển khai]
+    E --&gt; F[Soạn và gửi mail trả lời]
+</pre>
+<ul>
+<li><strong>Phân rã các bước chính:</strong>
+<ul>
+<li><em>Bước 1:</em> Bác sĩ gửi mail hỏi. Công cụ: Outlook.</li>
+<li><em>Bước 2:</em> Trưởng phòng tự tìm tài liệu pháp lý trên mạng. Công cụ: trình duyệt web.</li>
+<li><em>Bước 3:</em> Chọn nguồn uy tín và tài liệu mới nhất. Ví dụ mẫu bệnh án theo yêu cầu của Bộ Y tế.</li>
+<li><em>Bước 4:</em> Soạn trả lời, nêu căn cứ điều luật, tài liệu, việc được phép hay không, và điều kiện cần để triển khai.</li>
+</ul>
+</li>
+<li><strong>Thời gian chu kỳ (Cycle Time):</strong> <mark class="todo">[THIẾU: thời gian tìm tài liệu, số mail pháp lý mỗi tuần]</mark></li>
+</ul>
+<h2><strong>Quy trình C: Tìm, phân loại và kiểm tra HSBA</strong></h2>
+<ul>
+<li><strong>Ranh giới quy trình:</strong>
+<ul>
+<li><em>Điểm bắt đầu:</em> Khoa yêu cầu tìm HSBA, hoặc nhập hồ sơ mới vào kho. <mark class="todo">[CẦN XÁC NHẬN]</mark></li>
+<li><em>Điểm kết thúc:</em> Hồ sơ được dán mã, phân loại theo Khoa và báo cáo hồ sơ thiếu cho Trưởng phòng.</li>
+</ul>
+</li>
+<li><strong>Sơ đồ quy trình (Flowchart):</strong></li>
+</ul>
+<pre class="mermaid">flowchart TD
+    A[Khoa yêu cầu tìm HSBA] --&gt; B[Đối chiếu Excel / web bi.vinmec.com theo tên và ngày vào/ra]
+    B --&gt; C[Mở file, xem giấy ra viện để biết thuộc Khoa nào]
+    C --&gt; D[Phân loại và dán mã HSBA lên sổ HSBA]
+    D --&gt; E[Kiểm tra hồ sơ nào bị thiếu]
+    E --&gt; F[Báo cáo Trưởng phòng]
+    B -.-&gt;|không tìm thấy| G[Nhân viên lâm sàng tự lập hồ sơ mới: trùng HSBA]
+</pre>
+<ul>
+<li><strong>Phân rã các bước chính:</strong>
+<ul>
+<li><em>Bước 1:</em> Nhận yêu cầu từ Khoa. Công cụ: <mark class="todo">[THIẾU: kênh nhận yêu cầu]</mark>.</li>
+<li><em>Bước 2:</em> Đối chiếu dữ liệu giữa Excel và web <code>bi.vinmec.com</code>.</li>
+<li><em>Bước 3:</em> Mở file, đọc giấy ra viện để biết hồ sơ thuộc Khoa nào.</li>
+<li><em>Bước 4:</em> Dán mã HSBA (theo tên và ngày vào/ra) lên các quyển sổ HSBA.</li>
+<li><em>Bước 5:</em> Kiểm tra hồ sơ thiếu, so sánh số lượng hồ sơ giấy với hồ sơ trên web, báo cáo Trưởng phòng.</li>
+</ul>
+</li>
+<li><strong>Thời gian chu kỳ (Cycle Time):</strong> <mark class="todo">[THIẾU]</mark></li>
+</ul>
+<blockquote>
+<p>Chưa có đủ thông tin để vẽ quy trình BHYT (nhập VIS -&gt; cổng BHXH) và quy trình thẩm định DMKT theo TT23. Nếu nhóm chọn một trong hai làm trọng tâm thì cần bổ sung.</p>
+</blockquote>
+<hr />
+<h1><strong>PHẦN 4: DANH SÁCH ĐIỂM NGHẼN (BOTTLENECK MATRIX)</strong></h1>
+<p><em>Cột &quot;Mức độ tác động&quot; là <strong>gợi ý nháp</strong> dựa trên số liệu có trong ghi chép; những dòng không có số liệu để trống chờ nhóm đánh giá.</em></p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th style="text-align:left">Mã</th>
+<th style="text-align:left">Bước trong quy trình</th>
+<th style="text-align:left">Mô tả chi tiết vấn đề / Điểm nghẽn</th>
+<th style="text-align:left">Tần suất lặp lại</th>
+<th style="text-align:left">Mức độ tác động (Cao / Trung bình / Thấp)</th>
+<th style="text-align:left">Cách khoa đang xử lý tạm thời</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">BN01</td>
+<td style="text-align:left">Lập báo cáo ngày (CBNV hành chính 1)</td>
+<td style="text-align:left">Lấy thông tin từ nhiều sheet Excel về một sheet tổng hợp rồi gửi file báo cáo</td>
+<td style="text-align:left">Hàng ngày</td>
+<td style="text-align:left">Cao (mất cả buổi sáng)</td>
+<td style="text-align:left">Làm thủ công trên Excel</td>
+</tr>
+<tr>
+<td style="text-align:left">BN02</td>
+<td style="text-align:left">Lập báo cáo tuần/tháng (CBNV hành chính 1)</td>
+<td style="text-align:left">Dữ liệu nằm trên một web và một cơ sở dữ liệu khác với báo cáo ngày; phải chọn theo EMR rồi xuất XLSX</td>
+<td style="text-align:left">Hàng tuần/tháng</td>
+<td style="text-align:left"><mark class="todo">[nhóm đánh giá]</mark></td>
+<td style="text-align:left">Xuất XLSX từ web</td>
+</tr>
+<tr>
+<td style="text-align:left">BN03</td>
+<td style="text-align:left">Nhập dữ liệu chứng chỉ hành nghề</td>
+<td style="text-align:left">Nhập tay dữ liệu chứng chỉ hành nghề</td>
+<td style="text-align:left">1-2 tuần/lần</td>
+<td style="text-align:left">Trung bình (~1 giờ/lần)</td>
+<td style="text-align:left">Nhập tay</td>
+</tr>
+<tr>
+<td style="text-align:left">BN04</td>
+<td style="text-align:left">Lập báo cáo kho hàng tháng (CBNV 2)</td>
+<td style="text-align:left">Đối chiếu bảng và cột từng sheet của file 1 rồi nhập sang file 2; hàm Excel phức tạp bị chặn do &quot;quá nhiều điều kiện trong một hàm&quot;</td>
+<td style="text-align:left">Hàng tháng</td>
+<td style="text-align:left"><mark class="todo">[nhóm đánh giá]</mark></td>
+<td style="text-align:left">Dùng hàm Excel (từ 31/10), còn giới hạn với hàm phức tạp</td>
+</tr>
+<tr>
+<td style="text-align:left">BN05</td>
+<td style="text-align:left">Tìm, dán mã, phân loại HSBA (CBNV 2)</td>
+<td style="text-align:left">Phải đối chiếu Excel/web, mở file xem giấy ra viện để biết Khoa. Hồ sơ không tìm được nên nhân viên lâm sàng tự lập mới, dẫn đến trùng HSBA và nhiều hồ sơ thất lạc</td>
+<td style="text-align:left"><mark class="todo">[THIẾU]</mark></td>
+<td style="text-align:left">Cao (hồ sơ thất lạc, trùng lặp) <mark class="todo">[nhóm đánh giá]</mark></td>
+<td style="text-align:left">Đối chiếu thủ công giữa sổ giấy, Excel và web</td>
+</tr>
+<tr>
+<td style="text-align:left">BN06</td>
+<td style="text-align:left">Kiểm tra số lượng HSBA (CBNV 2)</td>
+<td style="text-align:left">HSBA lưu giấy chưa có hoặc chưa đồng bộ bản điện tử; phải so sánh số lượng giấy với web để biết hồ sơ thiếu</td>
+<td style="text-align:left"><mark class="todo">[THIẾU]</mark></td>
+<td style="text-align:left"><mark class="todo">[nhóm đánh giá]</mark></td>
+<td style="text-align:left">So sánh số lượng thủ công, báo cáo Trưởng phòng</td>
+</tr>
+<tr>
+<td style="text-align:left">BN07</td>
+<td style="text-align:left">Tổng hợp thông tin từ mail (CBNV 2)</td>
+<td style="text-align:left">Mỗi mail một định dạng, không thống nhất, khó tổng hợp thành báo cáo</td>
+<td style="text-align:left"><mark class="todo">[THIẾU]</mark></td>
+<td style="text-align:left"><mark class="todo">[nhóm đánh giá]</mark></td>
+<td style="text-align:left">Tổng hợp thủ công</td>
+</tr>
+<tr>
+<td style="text-align:left">BN08</td>
+<td style="text-align:left">Xử lý công văn đến (văn thư, Trưởng phòng)</td>
+<td style="text-align:left">Phải tải PDF, đọc lướt, suy đoán Khoa phụ trách, gõ lại vào Excel; Trưởng phòng còn phải tóm tắt, phân loại khẩn cấp, xác định deadline</td>
+<td style="text-align:left">30-50 lần/ngày <mark class="todo">[cần kiểm chứng]</mark></td>
+<td style="text-align:left"><mark class="todo">[nhóm đánh giá]</mark></td>
+<td style="text-align:left">Làm thủ công trên Outlook và Excel</td>
+</tr>
+<tr>
+<td style="text-align:left">BN09</td>
+<td style="text-align:left">Trả lời mail hỏi pháp lý (Trưởng phòng)</td>
+<td style="text-align:left">Tự tìm tài liệu pháp lý trên mạng, phải bảo đảm nguồn uy tín và là bản mới nhất; công cụ hỏi-đáp từng thử cho kết quả sai, bịa</td>
+<td style="text-align:left"><mark class="todo">[THIẾU]</mark></td>
+<td style="text-align:left"><mark class="todo">[nhóm đánh giá]</mark></td>
+<td style="text-align:left">Tự research thủ công</td>
+</tr>
+<tr>
+<td style="text-align:left">BN10</td>
+<td style="text-align:left">Theo dõi đầu việc và deadline (Trưởng phòng)</td>
+<td style="text-align:left">Nhiều đầu việc quản lý trên Excel (kế hoạch, biên bản, lịch trực, hồ sơ bệnh án, BHYT), khó quản lý, quên deadline</td>
+<td style="text-align:left"><mark class="todo">[THIẾU]</mark></td>
+<td style="text-align:left">Cao <mark class="todo">[nhóm đánh giá]</mark></td>
+<td style="text-align:left">Theo dõi trên Excel</td>
+</tr>
+<tr>
+<td style="text-align:left">BN11</td>
+<td style="text-align:left">Nhập liệu BHYT (CBNV 3)</td>
+<td style="text-align:left">VIS không đồng bộ với cổng giám định BHYT nên phải nhập tay lại; cần USB chữ ký số; giấy chứng nhận BHXH có 2 cách làm, nhiều phần mềm, nhiều bước, phải gửi qua HO</td>
+<td style="text-align:left"><mark class="todo">[THIẾU]</mark></td>
+<td style="text-align:left"><mark class="todo">[nhóm đánh giá]</mark></td>
+<td style="text-align:left">Nhập tay hai nơi</td>
+</tr>
+<tr>
+<td style="text-align:left">BN12</td>
+<td style="text-align:left">Lưu trữ hồ sơ BHYT (CBNV 3)</td>
+<td style="text-align:left">Lưu trữ hồ sơ không quy củ, tìm lại hồ sơ mất thời gian</td>
+<td style="text-align:left"><mark class="todo">[THIẾU]</mark></td>
+<td style="text-align:left"><mark class="todo">[nhóm đánh giá]</mark></td>
+<td style="text-align:left"><mark class="todo">[THIẾU]</mark></td>
+</tr>
+<tr>
+<td style="text-align:left">BN13</td>
+<td style="text-align:left">Thẩm định DMKT theo TT23/TT50 (CBNV 4)</td>
+<td style="text-align:left">File Master Data gửi các Khoa bị sửa, xóa, đổi cấu trúc, dữ liệu rời rạc; ~9.000 tên kỹ thuật, một tên nhiều Khoa dùng; danh mục ít dùng dễ bị bỏ sót, nguy cơ xuất toán BHYT</td>
+<td style="text-align:left"><mark class="todo">[THIẾU]</mark></td>
+<td style="text-align:left">Cao (nguy cơ xuất toán BHYT) <mark class="todo">[nhóm đánh giá]</mark></td>
+<td style="text-align:left">Gửi file qua mail, lọc theo từ khóa chuyên ngành, tổng hợp báo cáo thủ công</td>
+</tr>
+<tr>
+<td style="text-align:left">BN14</td>
+<td style="text-align:left">Ghi chép nội dung cuộc họp (CBNV hành chính 1)</td>
+<td style="text-align:left">Cần ghi lại nội dung họp để làm báo cáo, biên bản</td>
+<td style="text-align:left"><mark class="todo">[THIẾU]</mark></td>
+<td style="text-align:left"><mark class="todo">[nhóm đánh giá]</mark></td>
+<td style="text-align:left"><mark class="todo">[THIẾU]</mark></td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>Lựa chọn trọng tâm:</strong> <mark class="todo">[THIẾU: nhóm chưa ghi quyết định]</mark>. Cần nêu rõ điểm nghẽn được chọn làm bài toán chính cho 5 tuần tới và lý do. Cần hoàn thành mục này trước khi điền Mục B và Mục C của Phần 5.</li>
+</ul>
+<hr />
+<h1><strong>PHẦN 5: BẢNG CẤU TRÚC DỮ LIỆU (DATA SCHEMA &amp; DICTIONARY)</strong></h1>
+<blockquote>
+<p>Phần này phụ thuộc vào điểm nghẽn được chọn ở Phần 4. Ghi chép hiện có chỉ cho phép điền một phần ở mức nháp.</p>
+</blockquote>
+<p><strong>MỤC A: Hiện trạng nguồn dữ liệu:</strong></p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th style="text-align:left">Điểm nghẽn liên quan</th>
+<th style="text-align:left">Vị trí lưu trữ</th>
+<th style="text-align:left">Định dạng dữ liệu</th>
+<th style="text-align:left">Xuất được ra file để thử nghiệm?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">BN01, BN04</td>
+<td style="text-align:left">File Excel nhiều sheet (báo cáo ngày, báo cáo kho)</td>
+<td style="text-align:left">Bảng có cấu trúc trên Excel</td>
+<td style="text-align:left">Đã ở dạng file Excel</td>
+</tr>
+<tr>
+<td style="text-align:left">BN02</td>
+<td style="text-align:left">Web báo cáo và cơ sở dữ liệu SQL (có dashboard, chọn theo EMR)</td>
+<td style="text-align:left">Bảng có cấu trúc</td>
+<td style="text-align:left">Có, xuất XLSX (theo ghi chép)</td>
+</tr>
+<tr>
+<td style="text-align:left">BN05, BN06</td>
+<td style="text-align:left">Sổ HSBA giấy, giấy ra viện, Excel, web <code>bi.vinmec.com</code></td>
+<td style="text-align:left">Giấy (bản giấy), Excel, web</td>
+<td style="text-align:left"><mark class="todo">[THIẾU]</mark> (bản giấy chưa đồng bộ lên web)</td>
+</tr>
+<tr>
+<td style="text-align:left">BN07, BN08, BN09</td>
+<td style="text-align:left">Hộp thư Outlook</td>
+<td style="text-align:left">Email, công văn PDF (<mark class="todo">[THIẾU: bản số hay bản scan]</mark>)</td>
+<td style="text-align:left"><mark class="todo">[THIẾU]</mark></td>
+</tr>
+<tr>
+<td style="text-align:left">BN11, BN12</td>
+<td style="text-align:left">VIS, cổng giám định BHYT, hồ sơ giấy</td>
+<td style="text-align:left"><mark class="todo">[THIẾU]</mark></td>
+<td style="text-align:left"><mark class="todo">[THIẾU]</mark></td>
+</tr>
+<tr>
+<td style="text-align:left">BN13</td>
+<td style="text-align:left">File Master Data DMKT (Excel), ~9.000 dòng kỹ thuật</td>
+<td style="text-align:left">Bảng có cấu trúc</td>
+<td style="text-align:left">Đã ở dạng file</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>MỤC B: Bảng từ điển dữ liệu (Data Dictionary):</strong></p>
+<p><em>Bản nháp dựa trên các trường có trong ghi chép cho HSBA (BN05-BN06) và DMKT (BN13). Kiểu dữ liệu, đơn vị và mức PII là suy luận, cần nhóm xác nhận và thay bằng bài toán đã chọn.</em></p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th style="text-align:left">Tên trường dữ liệu</th>
+<th style="text-align:left">Kiểu dữ liệu</th>
+<th style="text-align:left">Đơn vị đo</th>
+<th style="text-align:left">Ý nghĩa lâm sàng</th>
+<th style="text-align:left">Khả năng trích xuất (Dễ / Khó)</th>
+<th style="text-align:left">Ghi chú bảo mật / Ẩn danh (PII)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">Ten_benh_nhan</td>
+<td style="text-align:left">Chuỗi (String)</td>
+<td style="text-align:left">N/A</td>
+<td style="text-align:left">Định danh bệnh nhân trên HSBA</td>
+<td style="text-align:left"><mark class="todo">[THIẾU]</mark></td>
+<td style="text-align:left">BẮT BUỘC ẨN DANH / MÃ HÓA</td>
+</tr>
+<tr>
+<td style="text-align:left">Ngay_sinh</td>
+<td style="text-align:left">Ngày (Date)</td>
+<td style="text-align:left">N/A</td>
+<td style="text-align:left">Định danh bệnh nhân</td>
+<td style="text-align:left"><mark class="todo">[THIẾU]</mark></td>
+<td style="text-align:left">BẮT BUỘC ẨN DANH / MÃ HÓA</td>
+</tr>
+<tr>
+<td style="text-align:left">Ma_HSBA / Ma_IPD</td>
+<td style="text-align:left">Chuỗi (String)</td>
+<td style="text-align:left">N/A</td>
+<td style="text-align:left">Mã hồ sơ theo mỗi lần nhập viện</td>
+<td style="text-align:left"><mark class="todo">[THIẾU]</mark></td>
+<td style="text-align:left">BẮT BUỘC MÃ HÓA</td>
+</tr>
+<tr>
+<td style="text-align:left">Ngay_vao / Ngay_ra</td>
+<td style="text-align:left">Ngày (Date)</td>
+<td style="text-align:left">N/A</td>
+<td style="text-align:left">Thời điểm nhập viện, ra viện</td>
+<td style="text-align:left"><mark class="todo">[THIẾU]</mark></td>
+<td style="text-align:left">Cần xem xét (kết hợp với trường khác có thể định danh)</td>
+</tr>
+<tr>
+<td style="text-align:left">Bac_si_dieu_tri</td>
+<td style="text-align:left">Chuỗi (String)</td>
+<td style="text-align:left">N/A</td>
+<td style="text-align:left">Bác sĩ phụ trách ca nằm viện</td>
+<td style="text-align:left"><mark class="todo">[THIẾU]</mark></td>
+<td style="text-align:left">Cần xem xét</td>
+</tr>
+<tr>
+<td style="text-align:left">Chuyen_khoa</td>
+<td style="text-align:left">Chuỗi (String)</td>
+<td style="text-align:left">N/A</td>
+<td style="text-align:left">Khoa quản lý hồ sơ</td>
+<td style="text-align:left"><mark class="todo">[THIẾU]</mark></td>
+<td style="text-align:left">Không chứa PII</td>
+</tr>
+<tr>
+<td style="text-align:left">Ma_ky_thuat</td>
+<td style="text-align:left">Chuỗi (String)</td>
+<td style="text-align:left">N/A</td>
+<td style="text-align:left">Mã kỹ thuật trong DMKT</td>
+<td style="text-align:left"><mark class="todo">[THIẾU]</mark></td>
+<td style="text-align:left">Không chứa PII</td>
+</tr>
+<tr>
+<td style="text-align:left">Ten_ky_thuat</td>
+<td style="text-align:left">Chuỗi (String)</td>
+<td style="text-align:left">N/A</td>
+<td style="text-align:left">Tên kỹ thuật trong DMKT (~9.000 tên)</td>
+<td style="text-align:left"><mark class="todo">[THIẾU]</mark></td>
+<td style="text-align:left">Không chứa PII</td>
+</tr>
+<tr>
+<td style="text-align:left">Phan_loai_PTTT</td>
+<td style="text-align:left">Chuỗi (String)</td>
+<td style="text-align:left">N/A</td>
+<td style="text-align:left">Phân loại phẫu thuật thủ thuật</td>
+<td style="text-align:left"><mark class="todo">[THIẾU]</mark></td>
+<td style="text-align:left">Không chứa PII</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>MỤC C: Kế hoạch tiếp cận &amp; Xử lý bảo mật:</strong> <mark class="todo">[THIẾU]</mark>. Cần mô tả phương án lấy dữ liệu mẫu hợp lệ và cách ẩn danh hóa trước khi đưa vào thử nghiệm. Lưu ý: các trường HSBA ở trên (tên, ngày sinh, mã hồ sơ) là thông tin định danh.</p>
+<hr />
+<h1><strong>PHẦN 6: BÁO CÁO KAIZEN TUẦN</strong></h1>
+<h2><strong>Phần A: Việc làm được, vấn đề, nguyên nhân, giải pháp</strong></h2>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th style="text-align:left">Việc làm được [dự kiến -&gt; thực tế]</th>
+<th style="text-align:left">Vấn đề gặp phải</th>
+<th style="text-align:left">Nguyên nhân [hỏi 'vì sao' đến khi chạm quy trình]</th>
+<th style="text-align:left">Giải pháp tuần sau [việc nhỏ, ai làm, khi nào]</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">Phỏng vấn 5 người thuộc ít nhất 2 vai trò (Trưởng phòng và các CBNV hành chính); có cập nhật thêm các ngày 31/10, 02/11, 04/11. <strong>[dự kiến -&gt; thực tế: THIẾU phần dự kiến]</strong></td>
+<td style="text-align:left"><mark class="todo">[THIẾU]</mark></td>
+<td style="text-align:left"><mark class="todo">[THIẾU]</mark></td>
+<td style="text-align:left"><mark class="todo">[THIẾU]</mark></td>
+</tr>
+<tr>
+<td style="text-align:left">Chưa có nhật ký quan sát buổi nào (Phần 1)</td>
+<td style="text-align:left"><mark class="todo">[THIẾU]</mark></td>
+<td style="text-align:left"><mark class="todo">[THIẾU]</mark></td>
+<td style="text-align:left"><mark class="todo">[THIẾU]</mark></td>
+</tr>
+</tbody>
+</table></div>
+<h2><strong>Phần B: Điều làm tốt, có thể chia sẻ với mọi người</strong></h2>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th style="text-align:left">Nội dung Kaizen</th>
+<th style="text-align:left">Chi tiết</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">Không mặc định vấn đề cần công nghệ</td>
+<td style="text-align:left">Mentor nhắc: nhiều vấn đề có thể giải quyết đơn giản bằng giấy tờ hoặc quy trình, công nghệ luôn là lựa chọn sau cùng. Khi phỏng vấn, tập trung hỏi quy trình trước.</td>
+</tr>
+<tr>
+<td style="text-align:left">Giới hạn thời gian</td>
+<td style="text-align:left">Nếu sau 3 tuần chưa có giải pháp thì bài toán bị loại, nên cần chọn trọng tâm sớm (xem Phần 4).</td>
+</tr>
+<tr>
+<td style="text-align:left"><mark class="todo">[THIẾU: các điều khác nhóm làm tốt]</mark></td>
+<td style="text-align:left"><mark class="todo">[THIẾU]</mark></td>
+</tr>
+</tbody>
+</table></div>
+
+</main>
+<script type="module">
+import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.esm.min.mjs";
+const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+mermaid.initialize({ startOnLoad: true, theme: dark ? "dark" : "default" });
+</script>
+</body>
+</html>

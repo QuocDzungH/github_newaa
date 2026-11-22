@@ -1,0 +1,169 @@
+/* Bảng lịch trực kiểu Excel, nền trắng, màu theo file mẫu Khoa Sản. */
+.rg {
+  font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+  font-size: 12px;
+  color: #1f1f1f;
+  background: #ffffff;
+  color-scheme: light;
+}
+.rg-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 16px;
+  padding: 6px 10px;
+  background: #bde5ea;
+  border: 1px solid #9cc8cf;
+  border-bottom: 0;
+}
+.rg-dept, .rg-name { font-weight: 700; font-size: 14px; }
+.rg-name { margin-left: auto; }
+.rg-notes { flex-basis: 100%; font-size: 11.5px; color: #333333; }
+.rg-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  background: #f3f3f3;
+  border: 1px solid #d0d0d0;
+}
+.rg-toolbar button {
+  font: inherit;
+  min-width: 30px;
+  padding: 3px 7px;
+  color: #1f1f1f;
+  background: #ffffff;
+  border: 1px solid #a6a6a6;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.rg-toolbar button:hover { border-color: #217346; box-shadow: inset 0 0 0 1px #217346; }
+.rg-toolbar button.sw { width: 24px; min-width: 24px; height: 22px; padding: 0; }
+.rg-tl { margin: 0 2px 0 4px; color: #595959; }
+.rg-sep { width: 1px; height: 20px; margin: 0 6px; background: #c8c8c8; }
+.rg-status {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 18px;
+  padding: 3px 2px;
+  color: #404040;
+}
+.rg-status .bad { color: #c00000; font-weight: 600; }
+.rg-scroll {
+  position: relative;
+  max-height: 70vh;
+  overflow: auto;
+  background: #ffffff;
+  border: 1px solid #a6a6a6;
+  outline: none;
+}
+.rg-scroll:focus { box-shadow: 0 0 0 2px rgba(33, 115, 70, 0.35); }
+
+table.rg-table { border-collapse: separate; border-spacing: 0; table-layout: fixed; width: max-content; }
+.rg-table th, .rg-table td {
+  height: 22px;
+  padding: 0 2px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-align: center;
+  background-color: #ffffff;
+  border-right: 1px solid #bfbfbf;
+  border-bottom: 1px solid #bfbfbf;
+}
+.rg-table thead th { position: sticky; top: 0; z-index: 3; font-weight: 700; }
+.rg-table thead th.sun { background-color: #70ad47; }
+.rg-table thead th.sh { font-size: 11px; line-height: 1.15; }
+.rg-table th.tot, .rg-table td.tot { background-color: #ffe699; font-weight: 700; }
+.rg-table th.hist, .rg-table td.hist { color: #7f7f7f; background-color: #f2f2f2; font-weight: 400; }
+.rg-table th.dn.err { box-shadow: inset 0 -3px 0 #e00000; color: #c00000; }
+.rg-table .gap { background-color: #ffffff; border-right: 1px solid #bfbfbf; }
+
+/* 4 cột bên trái đứng yên khi cuộn ngang */
+.rg-table .st { position: sticky; z-index: 2; }
+.rg-table thead .st { z-index: 5; }
+.rg-table .st0 { left: 0; }
+.rg-table .st1 { left: 30px; }
+.rg-table .st2 { left: 116px; }
+.rg-table .st3 { left: 196px; box-shadow: 2px 0 0 #a6a6a6; }
+.rg-table tr.sep .st0, .rg-table tr.sum .st0 { box-shadow: 2px 0 0 #a6a6a6; }
+.rg-table td.tt { color: #595959; }
+.rg-table td.blk { white-space: normal; line-height: 1.2; font-size: 11.5px; vertical-align: middle; }
+.rg-table td.code { text-align: left; padding-left: 4px; font-weight: 700; }
+
+/* ô lịch */
+.rg-table td.c { cursor: cell; user-select: none; }
+.rg-table td.c.auto { color: #2f5597; }
+.rg-table td.c.kept { color: #a6a6a6; }
+.rg-table td.c.err { background-image: linear-gradient(225deg, #e00000 7px, transparent 7px); }
+.rg-table td.c.sel { box-shadow: inset 0 0 0 999px rgba(31, 78, 158, 0.16); }
+.rg-table td.c.act { outline: 2px solid #217346; outline-offset: -2px; }
+/* vùng sẽ được điền khi kéo góc vùng chọn */
+.rg-table td.c.fl { box-shadow: inset 0 0 0 999px rgba(33, 115, 70, 0.14); outline: 1px dashed #217346; outline-offset: -1px; }
+
+/* tiêu đề cột (ngày) và tiêu đề dòng (mã nhân viên): bấm để chọn cả cột / cả dòng, sáng lên theo vùng chọn */
+.rg-table th[data-ch], .rg-table td[data-rh] { cursor: pointer; }
+.rg-table th.hsel { background-image: linear-gradient(rgba(33, 115, 70, 0.30), rgba(33, 115, 70, 0.30)); }
+.rg-table td.hsel { background-image: linear-gradient(rgba(33, 115, 70, 0.20), rgba(33, 115, 70, 0.20)); }
+
+/* ô vuông kéo để điền tiếp (fill handle) */
+.rg-fill {
+  position: absolute;
+  z-index: 1;
+  display: none;
+  width: 7px;
+  height: 7px;
+  background: #217346;
+  border: 1px solid #ffffff;
+  cursor: crosshair;
+}
+.rg.filling, .rg.filling * { cursor: crosshair !important; }
+
+/* dòng ngăn khối (xanh đậm như file mẫu; cột Chủ nhật xanh lá) */
+.rg-table tr.sep td { height: 5px; padding: 0; background-color: #1f4e9e; border-bottom: 0; }
+.rg-table tr.sep td.sun { background-color: #70ad47; }
+
+/* dòng tổng hợp cuối bảng */
+.rg-table tr.sum td.lbl { text-align: left; padding-left: 6px; background-color: #bfbfbf; }
+.rg-table tr.sum td.lbl span { font-size: 10.5px; color: #404040; }
+.rg-table tr.sum td.ds.bad { background-color: #ffc7ce; color: #9c0006; font-weight: 700; }
+.rg-table tr.sum td.ds.warn, .rg-table td.rs.warn { background-color: #ffeb9c; color: #9c5700; font-weight: 700; }
+
+.rg-input {
+  position: absolute;
+  z-index: 6;
+  display: none;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 2px;
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+  color: #1f1f1f;
+  background: #ffffff;
+  border: 2px solid #217346;
+  outline: none;
+}
+.rg-input.bad { border-color: #e00000; background: #fff0f0; }
+
+.rg-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 8px 2px 2px;
+  color: #404040;
+}
+.rg-legend .lg { display: inline-flex; align-items: center; gap: 5px; }
+.rg-legend i {
+  display: inline-block;
+  width: 16px;
+  height: 12px;
+  border: 1px solid #a6a6a6;
+}
+.rg-legend i.err-chip { background: linear-gradient(225deg, #e00000 7px, #ffffff 7px); }
+.rg-legend b { display: inline-block; min-width: 14px; text-align: center; }
+.rg-legend b.t-auto { color: #2f5597; }
+.rg-legend b.t-kept { color: #a6a6a6; }
+.rg-help { flex-basis: 100%; font-size: 11.5px; color: #595959; }

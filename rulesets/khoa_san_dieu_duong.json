@@ -1,0 +1,73 @@
+{
+  "ruleset_id": "khoa_san_dieu_duong",
+  "version": 2,
+  "note": "Quy tắc lịch điều dưỡng Khoa Sản cho demo, lấy theo file mẫu và ghi chú phỏng vấn. Các mục có 'gia_dinh': true là giả định của nhóm, chưa được khoa xác nhận.",
+
+  "shift_hours": {"AD": 8, "1/2": 4, "D": 12, "N": 12, "16": 16, "CN": 0},
+  "leave_codes": ["P", "M", "L", "B", "KH", "TL", "O"],
+  "leave_hours": {"P": 8, "M": 0, "L": 0, "B": 0, "KH": 0, "TL": 0, "O": 0},
+  "leave_hours_gia_dinh": true,
+
+  "staff_groups": {
+    "inpatient_regex": "^(LeadDD\\d+|NV\\d+)$",
+    "lead_regex": "^LeadDD\\d+$",
+    "lead_substitutes": ["NV10"],
+    "reserve_regex": "^OUT[45]$",
+    "hc_regex": "^HCT?\\d+$",
+    "note": "Các dòng khác (HCT, HC, OUT1-3) được giữ nguyên như file đầu vào. hc_regex: khối Phòng khám/hành chính, dùng cho quy tắc hc_leave_cover."
+  },
+
+  "coverage": {"D_per_day": 4, "N_per_day": 4, "lead_per_shift": 1, "CN_per_day": 1},
+
+  "hard_rules": {
+    "rest_after_N": true,
+    "rest_after_N_note": "Sau ca N, hôm sau nghỉ ban ngày: không D, không AD; được trực tiếp N hoặc CN đêm hôm sau (2 ca N liên tiếp được phép). Khoa góp ý 18/11, làm rõ 21/11/2026; có cả qua ranh giới tháng.",
+    "inpatient_AD_on_sunday_holiday": 1,
+    "inpatient_AD_on_sunday_holiday_note": "Chủ nhật và ngày lễ có tối thiểu 1 điều dưỡng nội trú làm AD; có thể thêm người nếu người đó thiếu giờ hoặc khoa muốn (khoa góp ý, Dũng chuyển lại 20/11/2026).",
+    "tier_substitution": true,
+    "tier_substitution_note": "Thay người theo cọc trong tua D/N: xem mục tiers. Khoa góp ý 18/11/2026 (gần như bắt buộc).",
+    "respect_leave": true,
+    "keep_prefilled_cells": true,
+    "hc_leave_cover": true,
+    "hc_leave_cover_note": "Người khối hành chính (hc_regex) nghỉ (P, M, L...) vào ngày làm việc nào thì khối nội trú phải có ít nhất bấy nhiêu người làm AD ngày đó. Nhóm yêu cầu 19/11/2026, chưa ghi người xác nhận ở khoa."
+  },
+
+  "tiers": {
+    "reserve_slots": [3, 4],
+    "note": "Cọc = mức kinh nghiệm, theo vị trí dòng trong tua của file lịch: Lead = cọc 1, ba người sau là cọc 2, 3, 4 (ví dụ NV1, NV4, NV7, NV10 là cọc 2). Mỗi tua D/N có 1 chỗ cho mỗi cọc. Người nghỉ thì ưu tiên người cùng cọc thay; không được thì cọc liền kề (cọc 2: cọc 1 hoặc 3; cọc 3: cọc 2 hoặc 4; cọc 4: cọc 3). Chỗ cọc 1 chỉ Lead hoặc người thay Lead (lead_substitutes, NV10). Người dự phòng OUT4-5 chỉ thay chỗ cọc 3 hoặc 4 (reserve_slots). Lead tua khác vào thay chỉ chiếm chỗ của người nghỉ, Lead của tua vẫn đứng đầu."
+  },
+
+  "ad_target": {
+    "count_codes": ["AD"],
+    "weekday": 12, "weekday_min": 10, "weekday_max": 14,
+    "saturday": 10, "saturday_min": 9, "saturday_max": 14,
+    "sunday": 1,
+    "note": "Từ 19/11/2026 chỉ đếm người có mặt làm AD (không đếm người nghỉ như dòng 40 của file mẫu), để khi người hành chính nghỉ thì khối nội trú bù thêm người. Lịch mẫu tháng 12: ngày thường 12-13 người có mặt làm AD.",
+    "gia_dinh": true
+  },
+
+  "hours_target": {
+    "contract_hours_per_week": 48,
+    "hours_per_working_day": 8,
+    "min_hours": 200,
+    "max_hours": 216,
+    "holidays": [],
+    "note": "Định mức = (số ngày trong kỳ - Chủ nhật - ngày lễ) x 8 giờ (26 ngày = 208h). Khoảng cho phép 200-216h theo góp ý của khoa 18/11/2026 (thay cho ±12h). Ngày lễ đọc từ file: cột tô tím hồng; holidays ở đây là danh sách thêm (để trống). Cách tính giờ ngày lễ chờ khoa trả lời."
+  },
+
+  "weights": {
+    "reserve_shift": 1000,
+    "ad_target_deviation": 20,
+    "sunday_extra_ad": 12,
+    "group_mismatch": 20,
+    "tier_substitute": 30,
+    "cn_not_after_night": 3,
+    "hours_deviation_per_hour": 1,
+    "night_spread": 10,
+    "sunday_spread": 10,
+    "cn_spread": 10,
+    "note": "sunday_extra_ad = 12: thêm 1 người AD ngày Chủ nhật/lễ chỉ đáng khi người đó đang dưới 200h (8h đưa về gần định mức được 16 điểm), không thêm cho người đã đủ giờ (chỉ được 8 điểm). Nhịp D-N-nghỉ không còn bị phạt (khoa 18/11/2026): chỉ là gợi ý xuất phát."
+  },
+
+  "solver": {"time_limit_seconds": 20, "workers": 8, "seed": 1}
+}

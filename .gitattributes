@@ -1,0 +1,2 @@
+# Windows batch files need CRLF, also when downloaded as ZIP from GitHub
+*.bat text eol=crlf
