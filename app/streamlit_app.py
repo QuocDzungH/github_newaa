@@ -1,17 +1,17 @@
-"""Màn hình xếp lịch trực: mở file hoặc tạo lịch tháng mới → sửa trực tiếp trên bảng như Excel
-(màu đổi ngay theo mã ca) → bấm Xếp lịch → xem kiểm tra → tải file Excel đúng mẫu của khoa.
+"""Ứng dụng Xếp lịch trực cho mọi khoa: đăng nhập → chọn khoa → menu theo vai trò; mỗi khoa một bộ quy tắc.
+
+- XEP_LICH (Trưởng khoa, Điều dưỡng trưởng): kỳ lịch, xếp / sửa, điều chỉnh sau chốt, duyệt nghỉ, giờ thừa, Excel.
+- XEM (điều dưỡng, bác sĩ): lịch của tôi, yêu cầu của tôi, lịch cả khoa, giờ của tôi.
+- Quản trị: tổng quan các khoa (bộ quy tắc, kỳ lịch, việc chờ), tài khoản, gán vai trò.
 
 Chạy:  ./app/run.sh   hoặc   app\\run.bat
-(chỉ mở trên máy này ở 127.0.0.1, nền trắng, không gửi thống kê sử dụng)
+(chỉ mở trên máy này ở 127.0.0.1, nền trắng, không gửi thống kê sử dụng).
+Đăng nhập chỉ ở mức demo; bản thật dùng SSO. Dữ liệu lưu ở data/local/sc04.db.
 """
 from __future__ import annotations
 
-import hashlib
 import sys
-import uuid
-from dataclasses import replace
-from datetime import date
-from functools import partial
+from datetime import datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -20,159 +20,244 @@ if str(ROOT) not in sys.path:
 
 import streamlit as st  # noqa: E402
 
-from app import service as svc  # noqa: E402
-from app.grid import payload_of, roster_grid  # noqa: E402
-from app.views import render_checks, render_metrics, render_solve_message  # noqa: E402
-from roster_core.models import MODEL_INVALID, STATUS_TEXT, InputError  # noqa: E402
-from roster_core.period import month_label, month_title  # noqa: E402
-from roster_core.validator import summary  # noqa: E402
+from app import domain as dm  # noqa: E402
+from app import pages_admin, pages_xem, pages_xep, ui  # noqa: E402
 
-MAX_MB = 5
-SCENARIOS = {
-    "binh_thuong": "Bình thường (có người nghỉ phép)",
-    "thieu_nguoi": "Thiếu người (cả 4 Lead cùng nghỉ)",
-    "lich_tu_xep": "Lịch đã xếp tay, có lỗi",
-}
+st.set_page_config(page_title="Xếp lịch trực", page_icon="🗓️", layout="wide")
+ui.inject_css()
 
-st.set_page_config(page_title="Xếp lịch trực Khoa Sản", page_icon="🗓️", layout="wide")
-
-
-def open_doc(doc: svc.RosterDoc, message: str | None = None, keep_previous: svc.RosterDoc | None = None) -> None:
-    st.session_state["doc"] = doc
-    st.session_state["prev_doc"] = keep_previous
-    st.session_state["solve_info"] = None
-    st.session_state["wall_time"] = None
-    st.session_state["open_errors"] = None
-    if message:
-        st.session_state["flash"] = message
-
-
-def grid_edits(key: str) -> dict:
-    """Phần đã sửa trên bảng ở lần tương tác trước (đọc trước khi vẽ bảng để tính lỗi và xếp lịch)."""
-    state = st.session_state.get(key)
-    if state is None:
-        return {}
-    edits = state.get("edits") if hasattr(state, "get") else getattr(state, "edits", None)
-    return edits if isinstance(edits, dict) else {}
-
-
-# ---------- Thanh bên --------------------------------------------------------
-with st.sidebar:
-    st.header("Thiết lập")
-    time_limit = st.slider("Thời gian tối đa cho máy xếp (giây)", 5, 60, 20, step=5,
-                           help="Máy tìm ra một lịch đạt mọi quy tắc bắt buộc trước, rồi dùng thời gian còn lại "
-                                "để làm lịch đều hơn (giờ, CN, Chủ nhật). Thời gian dài hơn thường cho lịch đều hơn.")
-    st.divider()
-    st.caption("Chưa có file? Dùng dữ liệu **giả lập** để thử:")
-    scenario = st.selectbox("Kịch bản", list(SCENARIOS), format_func=SCENARIOS.get)
-    if st.button("📂 Mở kịch bản này", use_container_width=True):
-        open_doc(svc.sample_doc(scenario), f"Đã mở dữ liệu giả lập: {SCENARIOS[scenario]}.")
-    st.download_button("⬇️ Tải file mẫu giả lập", data=partial(svc.sample_bytes, scenario),
-                       file_name=f"vao_{scenario}.xlsx", use_container_width=True, on_click="ignore")
-    st.divider()
-    st.caption("Chạy trên máy này, không gửi dữ liệu ra ngoài. Chỉ dùng dữ liệu giả lập trong giai đoạn thử nghiệm.")
-
-
-st.title("🗓️ Xếp lịch trực điều dưỡng – Khoa Sản")
-st.caption("Bản thử nghiệm · lịch tạo ra là **bản nháp**, cần Điều dưỡng trưởng xem và duyệt trước khi công bố.")
-toolbar = st.container(border=True)        # thanh nút chính, luôn ở trên cùng (điền nội dung bên dưới)
-
-
-# ---------- 1. Mở file lịch ---------------------------------------------------
-has_doc = st.session_state.get("doc") is not None
-with st.expander("📂 Mở file lịch của khoa (.xlsx)", expanded=not has_doc):
-    upload = st.file_uploader("File lịch của khoa (.xlsx), đúng mẫu đang dùng", type=["xlsx"])
-if upload is None:
-    st.session_state["upload_sig"] = None
+if dm.store.is_empty():
+    with st.spinner("Đang tạo dữ liệu giả lập lần đầu (xếp 2 kỳ lịch, khoảng 20–30 giây)…"):
+        dm.ensure_seeded()
 else:
-    data = upload.getvalue()
-    sig = hashlib.sha256(data).hexdigest()
-    if st.session_state.get("upload_sig") != sig:
-        st.session_state["upload_sig"] = sig
-        if len(data) > MAX_MB * 1024 * 1024:
-            st.session_state["open_errors"] = [f"File quá lớn ({len(data) // 1024} KB). Tối đa {MAX_MB} MB."]
+    dm.ensure_seeded()          # bổ sung khoa giả lập mới cho dữ liệu demo tạo từ bản cũ
+
+ss = st.session_state
+
+
+def logout() -> None:
+    for k in list(ss.keys()):
+        del ss[k]
+
+
+def session_ok() -> bool:
+    if "user" not in ss:
+        return False
+    acc = dm.account(ss["user"])
+    if acc is None or not acc["active"] or acc["locked"]:
+        logout()
+        ss["login_msg"] = "Tài khoản không còn dùng được. Nhờ quản trị kiểm tra."
+        return False
+    if datetime.now() > ss["expires"]:
+        logout()
+        ss["login_msg"] = "Phiên đăng nhập đã hết. Đăng nhập lại."
+        return False
+    return True
+
+
+# ============================== Đăng nhập ==============================
+
+def page_login() -> None:
+    st.title("🗓️ Xếp lịch trực")
+    st.caption("Đăng nhập để xem và xếp lịch của khoa.")
+    st.info("Bản demo, chỉ dùng tài khoản giả lập. Bản thật đăng nhập bằng tài khoản bệnh viện (SSO).")
+    if ss.get("login_msg"):
+        st.error("⛔ " + ss["login_msg"])
+    with st.form("login", border=True):
+        u = st.text_input("Tên đăng nhập", placeholder="vd. nv3.demo", autocomplete="username")
+        p = st.text_input("Mật khẩu", type="password", autocomplete="current-password")
+        if st.form_submit_button("Đăng nhập", type="primary", width="stretch"):
+            _do_login(u, p)
+    st.caption("Tài khoản giả lập (mật khẩu `demo`): ddt.demo (Điều dưỡng trưởng, Khoa Sản và Khoa Nhi), "
+               "ddk.demo (Điều dưỡng trưởng khối, 4 khoa Nội, Ngoại, Hồi sức, Cấp cứu), tk.demo (Trưởng khoa Sản: "
+               "lịch Điều dưỡng và Bác sĩ), bs.demo (Bác sĩ trưởng: Khoa Sản, Khoa Nội), bs3.demo (bác sĩ BS3), "
+               "ds.demo (Trưởng khoa Dược), nv3.demo / nv6.demo / nv9.demo / nv12.demo (điều dưỡng), "
+               "admin.demo (quản trị, xem mọi khoa).")
+    st.caption("Đăng nhập nhanh (demo):")
+    quick = [("ddt.demo", "Điều dưỡng trưởng"), ("ddk.demo", "ĐD trưởng khối"), ("nv3.demo", "Điều dưỡng NV3"),
+             ("nv6.demo", "Điều dưỡng NV6"), ("tk.demo", "Trưởng khoa Sản"), ("bs.demo", "Bác sĩ trưởng"),
+             ("bs3.demo", "Bác sĩ BS3"), ("ds.demo", "Dược sĩ trưởng"), ("admin.demo", "Quản trị")]
+    for row in (quick[:5], quick[5:]):
+        for col, (u, label) in zip(st.columns(5), row):
+            if col.button(label, key=f"q_{u}", width="stretch"):
+                _do_login(u, dm.DEMO_PASSWORD)
+
+
+def _do_login(u: str, p: str) -> None:
+    acc, err = dm.login(u, p)
+    if err:
+        ss["login_msg"] = err
+        st.rerun()
+    ss.pop("login_msg", None)
+    ss["user"] = acc["username"]
+    ss["expires"] = datetime.now() + timedelta(hours=dm.SESSION_HOURS)
+    ss["admin"] = bool(acc["is_admin"])
+    asg = dm.assignments(acc["username"])
+    if not acc["is_admin"] and len(asg) == 1:
+        ss["dept"] = asg[0]["dept"]
+    st.rerun()
+
+
+# ============================== Chọn khoa ==============================
+
+def _unit_card(col, a: dict, title: str, button: str) -> None:
+    """Thẻ một đơn vị lịch (khoa + chức danh) mà người dùng có vai trò."""
+    d = dm.dept(a["dept"])
+    rs = dm.dept_ruleset(d["id"])
+    with col.container(border=True):
+        st.subheader(title)
+        st.html(ui.pill(a["role"], "info" if a["role"] == dm.XEP else "draft")
+                + (" " + ui.pill("Quy tắc mẫu" if rs["template"] else "Quy tắc giả lập", "wait")
+                   if rs["unconfirmed"] else ""))
+        st.caption(f"Mã trong lịch: **{a['staff'] or '–'}**")
+        cur = dm.period_of_day(d["id"], dm.today())
+        st.caption("Kỳ hiện tại: " + (f"**{cur.label}** · {'Đã chốt' if cur.locked else 'Nháp'}" if cur else "chưa có"))
+        if a["role"] == dm.XEP and dm.periods(d["id"]):
+            st.caption(f"{len(dm.swaps(d['id'], status='wait_mgr'))} đổi ca, "
+                       f"{len(dm.leaves(d['id'], status='pending'))} yêu cầu nghỉ đang chờ bạn")
+        if st.button(button, key=f"enter_{a['dept']}", type="primary" if a["role"] == dm.XEP else "secondary",
+                     width="stretch"):
+            ss["dept"] = a["dept"]
+            st.rerun()
+
+
+def page_choose() -> None:
+    """Bước 1: chọn khoa. Bước 2: chọn chức danh (Bác sĩ / Điều dưỡng / Dược sĩ) khi khoa có nhiều lịch."""
+    asg = dm.assignments(ss["user"])
+    if not asg:
+        st.title("Chọn khoa để làm việc")
+        st.info("Tài khoản chưa được gán vào khoa nào. Nhờ quản trị gán khoa và vai trò.")
+        if st.button("Đăng xuất"):
+            logout()
+            st.rerun()
+        return
+    by_khoa: dict[str, list[dict]] = {}
+    for a in asg:
+        by_khoa.setdefault(dm.dept(a["dept"])["khoa"], []).append(a)
+    order = list(dm.CHUC_DANH)
+    for v in by_khoa.values():
+        v.sort(key=lambda a: order.index(dm.dept(a["dept"])["chuc_danh"]))
+    pick = ss.get("khoa_pick")
+    if pick in by_khoa and len(by_khoa[pick]) > 1:
+        st.title(pick)
+        st.caption("Bước 2/2 · Chọn lịch theo chức danh. Mỗi chức danh có lịch và quy tắc riêng.")
+        units = by_khoa[pick]
+        cols = st.columns(len(units))
+        for col, a in zip(cols, units):
+            d = dm.dept(a["dept"])
+            _unit_card(col, a, d["cd_label"], f"Vào lịch {d['cd_label']}")
+        if st.button("← Chọn khoa khác", type="tertiary"):
+            ss.pop("khoa_pick", None)
+            st.rerun()
+        return
+    st.title("Chọn khoa để làm việc")
+    st.caption(f"Bước 1/2 · Bạn có vai trò ở {len(by_khoa)} khoa. Khoa có nhiều chức danh (Bác sĩ, Điều dưỡng, "
+               "Dược sĩ) sẽ hỏi chọn chức danh ở bước sau. Đổi khoa bất cứ lúc nào bằng nút “Đổi khoa” ở thanh bên.")
+    # khoa bạn xếp lịch đứng trước, rồi theo tên
+    names = sorted(by_khoa, key=lambda k: (not any(a["role"] == dm.XEP for a in by_khoa[k]), k.lower()))
+    if len(names) > 6:
+        q = st.text_input("Tìm khoa", placeholder="Gõ một phần tên khoa", key="choose_q").strip().lower()
+        names = [k for k in names if q in k.lower()]
+        if not names:
+            st.info("Không có khoa nào khớp. Xóa ô tìm kiếm để xem tất cả.")
+    cols = st.columns(min(3, len(names)) or 1)
+    for k, khoa in enumerate(names):
+        col = cols[k % len(cols)]
+        units = by_khoa[khoa]
+        if len(units) == 1:
+            d = dm.dept(units[0]["dept"])
+            _unit_card(col, units[0], khoa, f"Vào khoa · lịch {d['cd_label']}")
+            continue
+        with col.container(border=True):
+            st.subheader(khoa)
+            st.html(" ".join(ui.pill(f"{dm.dept(a['dept'])['cd_label']} · {a['role']}",
+                                     "info" if a["role"] == dm.XEP else "draft") for a in units))
+            st.caption(f"{len(units)} lịch theo chức danh.")
+            if st.button("Chọn khoa", key=f"khoa_{k}", type="primary", width="stretch"):
+                ss["khoa_pick"] = khoa
+                st.rerun()
+    if st.button("Đăng xuất", type="tertiary"):
+        logout()
+        st.rerun()
+
+
+# ============================== Thanh bên ==============================
+
+def sidebar(role: str) -> None:
+    with st.sidebar:
+        acc = dm.account(ss["user"])
+        st.markdown(f"**{acc['display']}**")
+        if role == "ADMIN":
+            st.caption("Quản trị hệ thống")
         else:
-            try:
-                open_doc(svc.open_roster(upload.name, data), f"Đã mở file {upload.name}.")
-            except InputError as e:
-                st.session_state["open_errors"] = e.errors
-
-doc: svc.RosterDoc | None = st.session_state.get("doc")
-key = f"grid_{doc.version}" if doc else ""
-cur = svc.with_edits(doc, grid_edits(key)) if doc else None
-today = date.today()
-nxt = svc.next_month_days(cur, today)
-problem, violations = svc.check(cur) if cur else (None, [])
-prev: svc.RosterDoc | None = st.session_state.get("prev_doc")
-
-
-# ---------- Thanh nút chính ------------------------------------------------------
-with toolbar:
-    b_solve, b_down, b_new, b_back = st.columns(4, vertical_alignment="center")
-    if b_solve.button("▶️ Xếp lịch giúp tôi", type="primary", use_container_width=True, disabled=cur is None,
-                      help="Giữ nguyên ô chữ đen (có sẵn trong file hoặc bạn đã nhập) và ô bạn đã xóa; "
-                           "máy xếp các ô còn lại."):
-        with st.spinner("Đang xếp lịch…"):
-            out = svc.solve_doc(cur, time_limit)
-        st.session_state["solve_info"] = {
-            "status": out.result.status, "ok": out.doc is not None, "wall_time": out.result.wall_time,
-            "explanations": out.result.explanations,
-            "verified": summary(out.violations)[:2] if out.doc else None,
-        }
-        if out.doc is not None:
-            st.session_state["doc"] = out.doc
-            st.session_state["wall_time"] = out.result.wall_time
-        st.rerun()
-
-    b_down.download_button(
-        "⬇️ Tải file Excel", type="primary", use_container_width=True, on_click="ignore", disabled=cur is None,
-        data=partial(svc.export_doc, cur, violations, st.session_state.get("wall_time") or 0.0) if cur else b"",
-        file_name=svc.download_name(cur) if cur else "lich_truc.xlsx",
-        help="Đúng mẫu của khoa, gồm cả phần bạn vừa sửa, thêm sheet Kiem_tra và Thong_ke.")
-
-    help_new = (f"Tạo {month_title(nxt).lower()} ({nxt[0]:%d/%m} – {nxt[-1]:%d/%m/%Y}) từ lịch đang mở: giữ danh sách "
-                "nhân sự, dòng hành chính lặp lại nhịp tuần, dòng nội trú để trống chờ xếp, mang 2 ngày cuối tháng "
-                "sang để giữ quy tắc nghỉ sau ca N."
-                if cur else
-                f"Chưa mở lịch nào: tạo lịch tháng kế tiếp ({nxt[0]:%d/%m} – {nxt[-1]:%d/%m/%Y}) "
-                "với danh sách nhân sự giả lập.")
-    if b_new.button(f"➕ Tạo lịch {month_label(nxt)}", type="secondary" if cur else "primary",
-                    use_container_width=True, help=help_new):
-        try:
-            open_doc(svc.new_month(cur, today), f"Đã tạo lịch {month_label(nxt)}.", keep_previous=cur)
-        except InputError as e:
-            st.session_state["open_errors"] = e.errors
-        st.rerun()
-
-    if prev is not None and b_back.button(f"↩ Quay lại lịch {month_label(prev.days)}", use_container_width=True):
-        open_doc(replace(prev, version=uuid.uuid4().hex[:12]), f"Đã mở lại lịch {month_label(prev.days)}.")
-        st.rerun()
-    st.caption(f"Lịch tháng sau: {nxt[0]:%d/%m} – {nxt[-1]:%d/%m/%Y}."
-               + (" Tải file Excel của tháng đang mở trước khi tạo tháng sau." if cur else ""))
-
-if st.session_state.get("open_errors"):
-    st.error(f"**{STATUS_TEXT[MODEL_INVALID]}** Hãy sửa các ô sau trong file rồi tải lên lại:")
-    for err in st.session_state["open_errors"]:
-        st.write("•", err)
-if (msg := st.session_state.pop("flash", None)):
-    st.toast(msg)
-
-if cur is None:
-    st.info("Chưa có lịch. Tải file lịch của khoa lên, bấm **Tạo lịch tháng mới**, "
-            "hoặc mở dữ liệu giả lập ở thanh bên trái.")
-    st.stop()
+            a = dm.assignment(ss["user"], ss["dept"])
+            st.caption(f"{dm.dept(ss['dept'])['label']} · {role}" + (f" · Mã: {a['staff']}" if a and a["staff"] else ""))
+            rs = dm.dept_ruleset(ss["dept"])
+            st.caption(f"Bộ quy tắc: {rs['name']} (v{rs['version']})"
+                       + (f" · khoa chỉnh {rs['n_custom']} điều kiện" if rs["n_custom"] else ""))
+        c = st.columns(2)
+        if role != "ADMIN" and len(dm.assignments(ss["user"])) > 1 and c[0].button("Đổi khoa", width="stretch"):
+            ss.pop("dept", None)
+            ss.pop("khoa_pick", None)
+            st.rerun()
+        if c[1].button("Đăng xuất", width="stretch"):
+            logout()
+            st.rerun()
+        st.caption(f"Phiên hết hạn lúc {ss['expires']:%H:%M}")
 
 
-# ---------- 2. Lịch đang mở: sửa trực tiếp như Excel ------------------------------
-days = cur.days
-st.subheader(f"{cur.layout.title or month_title(days)} ({days[0]:%d/%m} – {days[-1]:%d/%m/%Y})")
-notes = [cur.note] if cur.note else []
-if problem.holidays:
-    notes.append("Ngày lễ (cột tô tím hồng trong file): " + ", ".join(f"{d:%d/%m}" for d in sorted(problem.holidays)) + ".")
-if notes:
-    st.caption(" ".join(notes))
+# ============================== Điều hướng ==============================
 
-render_solve_message(st.session_state.get("solve_info"))
-render_metrics(problem, cur.grid, violations, st.session_state.get("wall_time"))
-roster_grid(payload_of(doc, problem, violations), key=key)
-render_checks(problem, cur.grid, violations)
+def main() -> None:
+    if not session_ok():
+        st.navigation([st.Page(page_login, title="Đăng nhập", url_path="dang-nhap", default=True)], position="hidden").run()
+        return
+    if ss.get("admin"):
+        role = "ADMIN"
+        pages = {"Quản trị": [st.Page(pages_admin.page_depts, title="Các khoa", url_path="khoa", default=True),
+                              st.Page(pages_admin.page_accounts, title="Tài khoản", url_path="tai-khoan"),
+                              st.Page(pages_admin.page_roles, title="Gán vai trò", url_path="gan-vai-tro")]}
+    else:
+        if not ss.get("dept") or not dm.assignment(ss["user"], ss["dept"]):
+            ss.pop("dept", None)
+            st.navigation([st.Page(page_choose, title="Chọn khoa", url_path="chon-khoa", default=True)], position="hidden").run()
+            return
+        role = dm.role_of(ss["user"], ss["dept"])
+        d = ss["dept"]
+        if role == dm.XEP:
+            n_adj = len(dm.swaps(d, status="wait_mgr")) + sum(len(dm.vacancies(p.id)) for p in dm.locked_periods(d))
+            n_leave = len(dm.leaves(d, status="pending"))
+            ui.PAGES.update(
+                ky=st.Page(pages_xep.page_periods, title="Các kỳ lịch", url_path="ky-lich", default=True),
+                xep=st.Page(pages_xep.page_edit, title="Xếp / sửa lịch", url_path="xep-lich"),
+                sauchot=st.Page(pages_xep.page_adjust, title=f"Điều chỉnh sau chốt{f' ({n_adj})' if n_adj else ''}",
+                                url_path="dieu-chinh"),
+                nghi=st.Page(pages_xep.page_leaves, title=f"Yêu cầu nghỉ chờ duyệt{f' ({n_leave})' if n_leave else ''}",
+                             url_path="duyet-nghi"),
+                gio=st.Page(pages_xep.page_overtime, title="Giờ thừa", url_path="gio-thua"),
+                excel=st.Page(pages_xep.page_excel, title="Nhập / xuất Excel", url_path="excel"),
+                dieukien=st.Page(pages_xep.page_rules, title="Điều kiện xếp lịch", url_path="dieu-kien"))
+            pages = {"Xếp lịch": [ui.PAGES[k] for k in ("ky", "xep", "sauchot", "nghi", "gio", "excel", "dieukien")]}
+        else:
+            a = dm.assignment(ss["user"], d)
+            n_ask = len(dm.swaps(d, to_staff=a["staff"], status="wait_peer")) if a and a["staff"] else 0
+            ui.PAGES.update(
+                toi=st.Page(pages_xem.page_my_schedule, title="Lịch của tôi", url_path="lich-cua-toi", default=True),
+                yeucau=st.Page(pages_xem.page_requests, title=f"Yêu cầu của tôi{f' ({n_ask})' if n_ask else ''}",
+                               url_path="yeu-cau"),
+                khoa=st.Page(pages_xem.page_team, title="Lịch cả khoa", url_path="lich-ca-khoa"),
+                giotoi=st.Page(pages_xem.page_my_hours, title="Giờ của tôi", url_path="gio-cua-toi"))
+            pages = {"Lịch trực": [ui.PAGES[k] for k in ("toi", "yeucau", "khoa", "giotoi")]}
+    pg = st.navigation(pages)
+    sidebar(role)
+    ui.show_flash()
+    rs_now = dm.dept_ruleset(ss["dept"]) if role != "ADMIN" else None
+    if rs_now and rs_now["unconfirmed"]:
+        kind = "bộ quy tắc mẫu** (sao chép từ Khoa Sản)" if rs_now["template"] else "bộ quy tắc giả lập** do nhóm tự đặt"
+        diff = "".join(f"\n- {line}" for line in rs_now["diff"])
+        st.warning(f"Khoa này đang dùng **{kind}, chưa được khoa xác nhận. Lịch máy xếp chỉ để thử."
+                   + (f"\n\nKhác Khoa Sản:{diff}" if diff else ""))
+    pg.run()
+
+
+main()

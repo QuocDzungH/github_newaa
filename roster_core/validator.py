@@ -32,6 +32,7 @@ RULES = {
     "W1": "Tổng giờ nằm trong khoảng cho phép",
     "W2": "Số người có mặt làm AD mỗi ngày nằm trong khoảng mong muốn",
     "W5": "Có gọi người dự phòng",
+    "W6": "Giờ mỗi tuần nằm trong khoảng khoa đặt",
 }
 
 
@@ -168,6 +169,18 @@ def validate(problem: Problem, grid: dict[tuple[str, int], str], check_only: boo
         hours = sum(_hours(rs, g(s.code, d)) for d in range(n))
         if not lo <= hours <= hi:
             add("W1", CANH_BAO, f"{s.code} có {hours}h, cho phép {lo}–{hi}h.", s.code)
+
+    wlo = int(ht.get("min_hours_per_week") or 0)
+    whi = int(ht.get("max_hours_per_week") or 0)
+    if wlo or whi:
+        d0 = next((d for d in range(n) if problem.days[d].weekday() == 0), n)
+        weeks = [range(d, d + 7) for d in range(d0, n - 6, 7)]
+        for s in inpatient:
+            for wk in weeks:
+                h = sum(_hours(rs, g(s.code, d)) for d in wk)
+                if h < wlo or (whi and h > whi):
+                    add("W6", CANH_BAO, f"{s.code} tuần {_day(problem, wk[0])} – {_day(problem, wk[-1])} có {h}h, "
+                                        f"khoa đặt {wlo}–{whi or '∞'}h.", s.code, wk[0])
 
     t = rs["ad_target"]
     codes = set(t["count_codes"])

@@ -1,12 +1,15 @@
 {
   "ruleset_id": "khoa_san_dieu_duong",
   "version": 2,
+  "ten": "Điều dưỡng nội trú – Khoa Sản",
+  "trang_thai": "Khoa Sản đã xác nhận một phần (17–21/11/2026); các mục có 'gia_dinh': true còn chờ xác nhận.",
   "note": "Quy tắc lịch điều dưỡng Khoa Sản cho demo, lấy theo file mẫu và ghi chú phỏng vấn. Các mục có 'gia_dinh': true là giả định của nhóm, chưa được khoa xác nhận.",
 
   "shift_hours": {"AD": 8, "1/2": 4, "D": 12, "N": 12, "16": 16, "CN": 0},
-  "leave_codes": ["P", "M", "L", "B", "KH", "TL", "O"],
-  "leave_hours": {"P": 8, "M": 0, "L": 0, "B": 0, "KH": 0, "TL": 0, "O": 0},
+  "leave_codes": ["P", "NB", "M", "L", "B", "KH", "TL", "O"],
+  "leave_hours": {"P": 8, "NB": 8, "M": 0, "L": 0, "B": 0, "KH": 0, "TL": 0, "O": 0},
   "leave_hours_gia_dinh": true,
+  "leave_note": "NB = nghỉ bù giờ thừa, 8 giờ, thêm 25/11/2026 theo đặc tả giao diện mới; khoa chưa xác nhận.",
 
   "staff_groups": {
     "inpatient_regex": "^(LeadDD\\d+|NV\\d+)$",
@@ -66,8 +69,11 @@
     "night_spread": 10,
     "sunday_spread": 10,
     "cn_spread": 10,
-    "note": "sunday_extra_ad = 12: thêm 1 người AD ngày Chủ nhật/lễ chỉ đáng khi người đó đang dưới 200h (8h đưa về gần định mức được 16 điểm), không thêm cho người đã đủ giờ (chỉ được 8 điểm). Nhịp D-N-nghỉ không còn bị phạt (khoa 18/11/2026): chỉ là gợi ý xuất phát."
+    "preference_unmet": 25,
+    "note": "sunday_extra_ad = 12: thêm 1 người AD ngày Chủ nhật/lễ chỉ đáng khi người đó đang dưới 200h (8h đưa về gần định mức được 16 điểm), không thêm cho người đã đủ giờ (chỉ được 8 điểm). Nhịp D-N-nghỉ không còn bị phạt (khoa 18/11/2026): chỉ là gợi ý xuất phát. preference_unmet = 25: phạt mỗi nguyện vọng ca không đáp ứng (thêm 26/11/2026, nhóm đặt, khoa chưa xác nhận). Cao hơn lệch giờ 1h (1) và chia đều ca đêm (10), thấp hơn thay người khác cọc (30), nên máy không đổi cọc chỉ để chiều nguyện vọng."
   },
+
+  "preferences": {"max_per_staff": 6, "gia_dinh": true, "note": "Nguyện vọng ca nhân viên gửi trên app cho kỳ còn Nháp: muốn nghỉ, muốn D, muốn N, không muốn đêm. Máy cố đáp ứng, không bảo đảm. Tối đa 6 nguyện vọng mỗi người mỗi kỳ (nhóm đặt, chờ khoa xác nhận)."},
 
   "solver": {"time_limit_seconds": 20, "workers": 8, "seed": 1}
 }

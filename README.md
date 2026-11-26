@@ -116,7 +116,7 @@ Từng bước chi tiết và cách xử lý lỗi: [docs/06_huong_dan_chay_demo
 .venv/bin/python -m pytest -q
 ```
 
-Kết quả đúng là 46 test pass, mất khoảng 1–1,5 phút. Nếu Windows báo `PermissionError`, thêm `--basetemp .pytest_tmp`.
+Kết quả đúng là 74 test pass, mất khoảng 1,5–2 phút. Nếu Windows báo `PermissionError`, thêm `--basetemp .pytest_tmp`.
 
 ## Cấu trúc thư mục
 
@@ -126,7 +126,11 @@ roster_core/      Lõi xếp lịch: ràng buộc CP-SAT, mục tiêu, giải th
 io_excel/         Đọc và ghi file Excel theo mẫu lịch, giữ công thức và màu
 cli/xep_lich.py   Chạy bằng dòng lệnh (--kiem-tra để kiểm tra lịch có sẵn)
 app/              Màn hình Streamlit, bảng sửa như Excel (grid/), setup.bat, run.bat, run.sh
-rulesets/         Quy tắc và trọng số (khoa_san_dieu_duong.json)
+rulesets/         Quy tắc và trọng số, mỗi khoa một file: khoa_san_dieu_duong.json (đã khảo sát),
+                  khoa_*_gia_lap.json (5 khoa giả lập, nhóm tự đặt, chưa khoa nào xác nhận),
+                  bac_si_gia_lap.json, duoc_si_gia_lap.json (lịch Bác sĩ, Dược sĩ giả lập),
+                  mau_dieu_duong_noi_tru.json (bộ mẫu để sao chép cho khoa mới).
+                  Người xếp lịch chỉnh thêm điều kiện của khoa trên màn hình (lưu trong CSDL, không sửa file)
 synthetic/        Sinh dữ liệu giả lập
 data/synthetic/   File giả lập do generator sinh ra
 tests/            Test tự động

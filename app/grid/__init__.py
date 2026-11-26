@@ -107,8 +107,8 @@ def payload_of(doc, problem: Problem, violations: list[Violation]) -> dict:
         "pins": [[1 if (r.code, d) in doc.pinned or (r.code, d) in doc.blocked else 0 for d in range(len(days))]
                  for r in rows],
         "fills": [[doc.fills.get((r.code, d)) for d in range(len(days))] for r in rows],
-        "codes": [c for c in ["AD", "1/2", "D", "N", "16", "P", "CN", "M", "L", "B", "KH", "TL", "O"]
-                  if c in rs.valid_codes] + sorted(rs.valid_codes - {"AD", "1/2", "D", "N", "16", "P", "CN",
+        "codes": [c for c in ["AD", "1/2", "D", "N", "16", "P", "NB", "CN", "M", "L", "B", "KH", "TL", "O"]
+                  if c in rs.valid_codes] + sorted(rs.valid_codes - {"AD", "1/2", "D", "N", "16", "P", "NB", "CN",
                                                                      "M", "L", "B", "KH", "TL", "O"}),
         "leave": list(rs["leave_codes"]),
         "count_codes": list(t["count_codes"]),

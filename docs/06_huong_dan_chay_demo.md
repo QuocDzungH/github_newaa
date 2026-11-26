@@ -118,6 +118,49 @@ done
 
 ---
 
+## 2b. Chạy bằng Docker (không cần cài Python)
+
+Dùng khi máy có Docker Desktop (Windows, macOS) hoặc Docker Engine (Ubuntu). Cách này cũng tránh được lỗi Windows **Smart App Control** chặn thư viện OR-Tools (`WinError 4551`).
+
+Trong thư mục gốc của repo:
+
+```powershell
+docker compose up -d --build
+```
+
+Lần đầu mất vài phút để tải thư viện. Sau đó mở <http://127.0.0.1:8501>. Lần mở đầu tiên, app tạo dữ liệu giả lập (xếp sẵn 2 kỳ lịch), mất khoảng 20 giây.
+
+- **Tài khoản giả lập**, mật khẩu `demo`: `ddt.demo` (Điều dưỡng trưởng, Khoa Sản và Khoa Nhi), `ddk.demo` (Điều dưỡng trưởng khối: Nội, Ngoại, Hồi sức, Cấp cứu), `tk.demo` (Trưởng khoa), `nv3.demo`, `nv6.demo`, `nv9.demo`, `nv12.demo` (nhân viên), `admin.demo` (quản trị, xem mọi khoa). Màn hình đăng nhập có nút đăng nhập nhanh.
+- **Chỉ mở trên máy này:** cổng chỉ gắn vào 127.0.0.1, máy khác trong mạng không vào được.
+- **Dữ liệu** (lịch, yêu cầu, tài khoản) lưu trong volume Docker `sc04-data`, còn nguyên khi tắt/bật lại.
+- Tải lại trang (F5) sẽ đăng xuất: đăng nhập lại là được.
+
+| Việc | Lệnh |
+| :-- | :-- |
+| Dừng app (giữ dữ liệu) | `docker compose down` |
+| Xóa dữ liệu demo, tạo lại từ đầu | `docker compose down -v` rồi `docker compose up -d` |
+| Xem log khi gặp lỗi | `docker compose logs --tail 50` |
+| Cập nhật sau khi lấy code mới | `docker compose up -d --build` |
+
+### Mở cho máy khác trong mạng nội bộ (buổi thử với người dùng)
+
+Dùng khi người thử ngồi máy khác nhưng cùng mạng (cùng Wi-Fi hoặc mạng LAN của phòng). Không đưa code hay dữ liệu lên dịch vụ ngoài.
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.lan.yml up -d --build
+```
+
+1. Xem IP của máy đang chạy app: gõ `ipconfig`, lấy dòng **IPv4 Address** của Wi-Fi hoặc Ethernet (ví dụ `192.168.1.20`).
+2. Máy khác mở `http://<IP đó>:8501`.
+3. Nếu máy khác không vào được: Windows Firewall đang chặn. Lần đầu Windows hỏi thì chọn **Private networks**. Không mở cho Public networks.
+4. Xong buổi thử, quay về chế độ chỉ mở trên máy này: `docker compose up -d`.
+
+- Tài khoản demo dùng chung mật khẩu dễ đoán, nên **chỉ bật trên mạng tin cậy và tắt ngay sau buổi thử**. Không bật trên Wi-Fi công cộng.
+- IP thay đổi khi đổi mạng: kiểm tra lại `ipconfig` mỗi lần.
+- Đưa lên cloud để có link công khai (Streamlit Cloud, Render…) hoặc cài lên máy chủ bệnh viện: **cần Owner duyệt trước**, theo mục Lưu ý bảo mật trong README.
+
+---
+
 ## 3. Kiểm thử từng bước
 
 Ghi kết quả từng bước vào bảng ở **mục 4**. Các lệnh bên dưới viết theo dạng Ubuntu. Trên Windows, thay `.venv/bin/python` bằng `.venv\Scripts\python.exe` và đổi `/` thành `\` trong đường dẫn.
@@ -214,6 +257,10 @@ Bảng lịch trên màn hình dùng như Excel: bấm chọn ô rồi gõ mã c
 | 4.12 | **Dữ liệu sai:** mở file mẫu "Bình thường" trong Excel, gõ `XX` vào một ô trống của NV3, lưu, rồi tải lên | Ô đỏ "Dữ liệu đầu vào không hợp lệ", chỉ đúng ô và mã `XX` |
 | 4.13 | **Thao tác như Excel:** bấm tiêu đề ngày 29 (chọn cả cột), Shift+bấm ngày 02 (chọn nhiều cột); bấm mã `NV1` (chọn cả dòng); gõ `D` và `N` vào 2 ô liền nhau, chọn 2 ô đó rồi kéo ô vuông nhỏ ở góc sang phải 4 ô; chép một ô `P`, chọn vùng 2×2, Ctrl+V | Dòng trạng thái ghi "cả cột ngày …", "cả dòng NV1 (cọc 2)"; kéo điền ra D, N, D, N…; dán 1 ô điền cả 4 ô. Ctrl+Z hoàn tác từng bước |
 | 4.14 | **Ngày lễ:** mở file mẫu "Bình thường" trong Excel, tô tím hồng cả cột ngày 02/12 (ví dụ màu `E59EDD`), lưu, tải lên rồi xếp lịch | Dòng chú thích "Ngày lễ (cột tô tím hồng trong file): 02/12"; tiêu đề cột 02 tím hồng; sau khi xếp, ngày 02/12 có ít nhất 1 người nội trú làm AD; tải file Excel về thì cột vẫn tím hồng |
+| 4.15 | **Nguyện vọng ca:** đăng nhập "Điều dưỡng NV3" → Yêu cầu của tôi → tab **Nguyện vọng ca**, chọn kỳ Nháp, gửi "Muốn nghỉ" cho một ngày. Đăng xuất, vào "Điều dưỡng trưởng" → Các kỳ lịch → mở kỳ Nháp → **Xếp lịch giúp tôi** | Nhân viên thấy "Đã gửi 1/6", trạng thái "Chờ xếp lịch"; gửi quá 6 hoặc gửi cho kỳ đã chốt thì báo lỗi rõ ràng. Người xếp lịch thấy khung "Nguyện vọng ca của nhân viên: đáp ứng x/y"; sau khi xếp, ngày đó NV3 không có ca (trừ khi quy tắc bắt buộc không cho) |
+| 4.16 | **Chọn khoa rồi chức danh:** đăng nhập "Trưởng khoa Sản" → **Chọn khoa** ở thẻ Khoa Sản | Bước 2/2 hiện 2 thẻ **Bác sĩ** và **Điều dưỡng**; "Vào lịch Bác sĩ" mở lịch bác sĩ (mã LeadBS, BS), thanh bên ghi "Khoa Sản · Bác sĩ". "Dược sĩ trưởng" vào thẳng lịch Khoa Dược |
+| 4.17 | **Điều kiện xếp lịch:** vào lịch Điều dưỡng Khoa Sản → menu **Điều kiện xếp lịch**, đặt "Giờ tối thiểu mỗi tuần" = 48, Lưu; mở kỳ Nháp, Xếp lịch | Thông báo "đang chỉnh 1 điều kiện"; thanh bên ghi "khoa chỉnh 1 điều kiện"; sau khi xếp có cảnh báo W6 cho người dưới 48h/tuần. Đặt tối thiểu > tối đa thì báo lỗi. "Khôi phục toàn bộ về bộ gốc" đưa về như cũ |
+| 4.18 | **Nghỉ đột xuất / đổi trực:** Điều chỉnh sau chốt → tab **Nghỉ đột xuất / đổi trực** → "Hai nhân viên đổi trực cho nhau", chọn người A, ca của A, người B | Danh sách người B chỉ gồm người rảnh hoặc làm AD hôm đó; hiện **Bảng nhân viên đổi trực** (ai, ngày, ca trước/sau, giờ kỳ này trước → sau) và phần xem trước trước khi áp dụng |
 
 ### Bước 5. Đo thời gian (Duyên)
 

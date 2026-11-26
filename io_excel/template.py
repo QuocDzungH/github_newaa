@@ -31,8 +31,8 @@ CF_COLORS = {              # 4 quy tắc định dạng có điều kiện của
     "SUNDAY": "FF70AD47",
     "AD_INPATIENT": "FFC6E0B4",
 }
-CODES = ["AD", "1/2", "D", "N", "16", "P", "CN", "M", "L", "B", "KH", "TL", "O"]
-LEAVE_CODES = ["M", "L", "P", "B", "KH", "TL", "O"]
+CODES = ["AD", "1/2", "D", "N", "16", "P", "NB", "CN", "M", "L", "B", "KH", "TL", "O"]
+LEAVE_CODES = ["M", "L", "P", "NB", "B", "KH", "TL", "O"]
 DEFAULT_LEGEND = [
     (CF_COLORS["SUNDAY"], "Ngày chủ nhật"),
     (CF_COLORS["AD_INPATIENT"], "Lịch AD (khối nội trú)"),

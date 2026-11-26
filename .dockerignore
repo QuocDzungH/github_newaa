@@ -1,0 +1,25 @@
+# Chỉ đưa mã nguồn cần chạy vào image; không đưa dữ liệu, bí mật, báo cáo, lịch sử Git.
+.git
+.gitattributes
+.gitignore
+.env
+.env.*
+secrets/
+*.key
+*.pem
+.venv/
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+data/
+docs/
+report/
+tests/
+*.db
+*.sqlite*
+*.log
+*.xlsx
+Dockerfile
+docker-compose.yml
+.dockerignore
+.claude/

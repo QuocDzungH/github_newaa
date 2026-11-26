@@ -1,0 +1,15 @@
+# Giao diện: nền trắng, màu chính xanh mòng két (nút chính, tab đang chọn).
+[theme]
+base = "light"
+primaryColor = "#0f6e66"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f3f6f6"
+textColor = "#1f2328"
+
+[browser]
+gatherUsageStats = false
+
+[server]
+address = "127.0.0.1"
+maxUploadSize = 5
+enableXsrfProtection = true

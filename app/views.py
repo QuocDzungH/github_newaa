@@ -39,8 +39,22 @@ def render_metrics(problem: Problem, grid: dict, violations: list[Violation], wa
     c4.metric("Máy xếp lần gần nhất", f"{wall_time:.1f} giây" if wall_time is not None else "chưa xếp")
 
 
-def render_checks(problem: Problem, grid: dict, violations: list[Violation]) -> None:
-    tab_kt, tab_tk = st.tabs(["✅ Kiểm tra quy tắc", "📊 Thống kê"])
+ASSUMED = {"V9", "W1", "W2"}     # quy tắc khoa chưa xác nhận: hiện nhãn "giả định"
+
+
+def render_checks(problem: Problem, grid: dict, violations: list[Violation], log: list[dict] | None = None) -> None:
+    names = ["✅ Kiểm tra quy tắc", "📊 Thống kê"] + ([f"📝 Nhật ký sửa ({len(log)})"] if log is not None else [])
+    tabs = st.tabs(names)
+    tab_kt, tab_tk = tabs[0], tabs[1]
+    if log is not None:
+        with tabs[2]:
+            if not log:
+                st.info("Chưa có lần sửa nào được lưu.")
+            else:
+                st.dataframe(pd.DataFrame([{"Lúc": r["at"], "Người sửa": r["by"], "Mã NV": r["staff"],
+                                            "Ngày": f"{r['day'][8:]}/{r['day'][5:7]}", "Trước": r["before"] or "nghỉ",
+                                            "Sau": r["after"] or "nghỉ", "Lý do": r["reason"] or ""} for r in log[:300]]),
+                             hide_index=True, width="stretch")
     with tab_kt:
         failed: dict[str, list[Violation]] = {}
         for v in violations:
@@ -50,8 +64,9 @@ def render_checks(problem: Problem, grid: dict, violations: list[Violation]) -> 
             n = len(failed.get(k, []))
             kind = "Bắt buộc" if k.startswith("V") else "Nên có"
             state = "✅ Đạt" if n == 0 else (f"❌ Vi phạm ({n})" if k.startswith("V") else f"⚠️ Cảnh báo ({n})")
-            table.append({"Mã": k, "Quy tắc": text, "Loại": kind, "Kết quả": state})
-        st.dataframe(pd.DataFrame(table), hide_index=True, use_container_width=True)
+            table.append({"Mã": k, "Quy tắc": text, "Loại": kind, "Kết quả": state,
+                          "Ghi chú": "giả định (khoa chưa xác nhận)" if k in ASSUMED else ""})
+        st.dataframe(pd.DataFrame(table), hide_index=True, width="stretch")
         errs = [v for v in violations if v.severity == LOI]
         if errs:
             st.write("**Lỗi cần sửa** (ô lỗi có góc đỏ trên bảng)")
@@ -72,7 +87,7 @@ def render_checks(problem: Problem, grid: dict, violations: list[Violation]) -> 
             "Mã NV": s.code, "Tua": s.group, "Cọc": s.tier, "Ca D": s.D, "Ca N": s.N, "AD": s.AD, "CN": s.CN,
             "Nghỉ": s.leave, "Chủ nhật đi làm": s.sundays_worked, "Tổng giờ": s.hours,
             "Chênh so với định mức": s.hours - s.quota} for s in stats])
-        st.dataframe(sdf, hide_index=True, use_container_width=True)
+        st.dataframe(sdf, hide_index=True, width="stretch")
         st.bar_chart(sdf.set_index("Mã NV")[["Tổng giờ"]])
         a, b, c = st.columns(3)
         a.metric("Chênh ca N (cao nhất − thấp nhất)", spread([s.N for s in stats]))

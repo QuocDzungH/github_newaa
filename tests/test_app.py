@@ -1,60 +1,142 @@
-"""Kiểm thử màn hình Streamlit (không cần trình duyệt): mở dữ liệu giả lập, xếp lịch, tạo tháng sau."""
+"""Kiểm thử màn hình Streamlit (không cần trình duyệt): đăng nhập, chọn khoa, các trang theo vai trò."""
 from __future__ import annotations
 
 from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
 
-from roster_core.validator import RULES
-
 ROOT = Path(__file__).resolve().parent.parent
 APP = str(ROOT / "app" / "streamlit_app.py")
-N_HARD = sum(1 for k in RULES if k.startswith("V"))
+
+PAGE = '''
+import streamlit as st
+from app import ui, pages_xep, pages_xem, pages_admin
+ui.inject_css()
+for k in ["ky", "xep", "sauchot", "nghi", "gio", "excel", "dieukien", "toi", "yeucau", "khoa", "giotoi"]:
+    ui.PAGES.setdefault(k, None)
+mod, fn = st.session_state["_pg"].split(".")
+getattr({"x": pages_xep, "v": pages_xem, "a": pages_admin}[mod], fn)()
+'''
 
 
-def _button(buttons, text):
-    return next(b for b in buttons if text in b.label)
+def _page(user: str, dept: str, pg: str) -> AppTest:
+    at = AppTest.from_string(PAGE, default_timeout=120)
+    at.session_state["user"] = user
+    at.session_state["dept"] = dept
+    at.session_state["_pg"] = pg
+    return at.run()
 
 
-def test_app_starts_without_roster():
-    at = AppTest.from_file(APP, default_timeout=60).run()
-    assert not at.exception
-    assert any("Chưa có lịch" in i.value for i in at.info)
-    assert any(b.label.startswith("➕ Tạo lịch Tháng") for b in at.button)
+def _ok(at: AppTest) -> None:
+    assert not at.exception, [e.value for e in at.exception]
 
 
-def test_open_sample_solve_then_create_next_month():
+def test_login_then_choose_dept(db):
     at = AppTest.from_file(APP, default_timeout=120).run()
-    at.sidebar.slider[0].set_value(5)
-    _button(at.sidebar.button, "Mở kịch bản này").click()
+    _ok(at)
+    at.text_input[0].set_value("ddt.demo")
+    at.text_input[1].set_value("sai")
+    at.button[0].click()
     at.run()
-    assert not at.exception, [e.value for e in at.exception]
-    assert any("LỊCH TRỰC THÁNG 12. 2026" in s.value for s in at.subheader)
-    assert any("Tải file Excel" in b.label for b in at.get("download_button"))
-
-    _button(at.button, "Xếp lịch giúp tôi").click()
+    assert any("Sai tên đăng nhập" in e.value for e in at.error)
+    at.text_input[1].set_value("demo")
+    at.button[0].click()
     at.run()
-    assert not at.exception, [e.value for e in at.exception]
-    assert at.success and f"{N_HARD}/{N_HARD}" in at.success[0].value
-    assert at.metric[0].value == f"{N_HARD}/{N_HARD}"
-    assert len(at.tabs) == 2
-
-    _button(at.button, "Tạo lịch Tháng 1/2027").click()
+    _ok(at)
+    assert at.title[0].value == "Chọn khoa để làm việc"
+    next(b for b in at.button if b.label.startswith("Vào khoa")).click()     # khoa xếp lịch đứng đầu
     at.run()
-    assert not at.exception, [e.value for e in at.exception]
-    assert any("LỊCH TRỰC THÁNG 1. 2027" in s.value for s in at.subheader)
-    assert any("Quay lại lịch Tháng 12/2026" in b.label for b in at.button)
-    assert any(b.label == "➕ Tạo lịch Tháng 2/2027" for b in at.button)
+    _ok(at)
+    assert at.title[0].value == "Các kỳ lịch"
 
 
-def test_infeasible_sample_keeps_roster_and_explains():
+def test_staff_logs_in_straight_to_my_schedule(db):
     at = AppTest.from_file(APP, default_timeout=120).run()
-    at.sidebar.slider[0].set_value(5)
-    at.sidebar.selectbox[0].set_value("thieu_nguoi")
-    _button(at.sidebar.button, "Mở kịch bản này").click()
+    next(b for b in at.button if b.label == "Điều dưỡng NV3").click()
     at.run()
-    _button(at.button, "Xếp lịch giúp tôi").click()
+    _ok(at)
+    assert at.title[0].value == "Lịch của tôi"
+
+
+def test_all_manager_pages_render(db):
+    for pg in ["page_periods", "page_edit", "page_adjust", "page_leaves", "page_overtime", "page_excel"]:
+        _ok(_page("ddt.demo", "san", "x." + pg))
+
+
+def test_all_staff_and_admin_pages_render(db):
+    for pg in ["page_my_schedule", "page_requests", "page_team", "page_my_hours"]:
+        _ok(_page("nv3.demo", "san", "v." + pg))
+    for pg in ["page_depts", "page_accounts", "page_roles"]:
+        _ok(_page("admin.demo", "", "a." + pg))
+
+
+def test_solve_then_save_draft(db):
+    at = _page("ddt.demo", "san", "x.page_edit")
+    next(b for b in at.button if "Xếp lịch giúp tôi" in b.label).click()
     at.run()
-    assert not at.exception, [e.value for e in at.exception]
-    assert at.error and "Không xếp được lịch" in at.error[0].value
-    assert any("11/12" in str(m.value) for m in at.markdown)
+    _ok(at)
+    save = next(b for b in at.button if "Lưu nháp" in b.label)
+    assert save.label != "💾 Lưu nháp (0)"
+    save.click()
+    at.run()
+    _ok(at)
+    assert next(b for b in at.button if "Lưu nháp" in b.label).label == "💾 Lưu nháp (0)"
+
+
+def test_staff_cannot_approve_leave(db):
+    at = _page("nv3.demo", "san", "x.page_leaves")
+    next(b for b in at.button if b.label == "Duyệt").click()
+    at.run()
+    assert any("không có quyền" in e.value for e in at.error)
+
+
+def test_pages_render_for_dept_without_periods(db):
+    """Khoa mới (bộ quy tắc mẫu, chưa có kỳ nào): các trang xếp lịch vẫn mở được."""
+    for pg in ["page_periods", "page_edit", "page_adjust", "page_leaves", "page_overtime", "page_excel"]:
+        _ok(_page("ddk.demo", "hstc", "x." + pg))
+
+
+def test_template_ruleset_warning_and_choose_many_depts(db):
+    at = AppTest.from_file(APP, default_timeout=120).run()
+    next(b for b in at.button if b.label == "ĐD trưởng khối").click()
+    at.run()
+    _ok(at)
+    assert at.title[0].value == "Chọn khoa để làm việc"
+    next(b for b in at.button if b.label.startswith("Vào khoa")).click()
+    at.run()
+    _ok(at)
+    assert any("bộ quy tắc giả lập" in w.value and "Khác Khoa Sản" in w.value for w in at.warning)
+
+
+def test_staff_sees_preferences_tab(db):
+    at = _page("nv3.demo", "san", "v.page_requests")
+    _ok(at)
+    assert any(t.label == "Nguyện vọng ca" for t in at.tabs)
+    assert any("Nguyện vọng" in s.value for s in at.subheader)
+
+
+def test_choose_khoa_then_job_title(db):
+    at = AppTest.from_file(APP, default_timeout=120).run()
+    next(b for b in at.button if b.label == "Trưởng khoa Sản").click()
+    at.run()
+    _ok(at)
+    assert at.title[0].value == "Chọn khoa để làm việc"
+    next(b for b in at.button if b.label == "Chọn khoa").click()
+    at.run()
+    _ok(at)
+    assert at.title[0].value == "Khoa Sản"
+    labels = [b.label for b in at.button]
+    assert "Vào lịch Bác sĩ" in labels and "Vào lịch Điều dưỡng" in labels
+    next(b for b in at.button if b.label == "Vào lịch Bác sĩ").click()
+    at.run()
+    _ok(at)
+    assert at.title[0].value == "Các kỳ lịch"
+
+
+def test_rules_and_adjust_pages_render(db):
+    for dept in ("san", "san_bs", "duoc"):
+        user = {"san": "ddt.demo", "san_bs": "bs.demo", "duoc": "ds.demo"}[dept]
+        _ok(_page(user, dept, "x.page_rules"))
+    at = _page("ddt.demo", "san", "x.page_adjust")
+    _ok(at)
+    assert any(t.label == "Nghỉ đột xuất / đổi trực" for t in at.tabs)

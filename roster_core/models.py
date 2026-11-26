@@ -134,6 +134,8 @@ class Problem:
     blocked: set[tuple[str, int]] = field(default_factory=set)
     # Ngày lễ đọc từ file (cột tô tím hồng), cộng với danh sách hours_target.holidays của ruleset
     holidays: set[date] = field(default_factory=set)
+    # Nguyện vọng ca của nhân viên: (mã NV, chỉ số ngày) -> loại (xem preferences.py). Chỉ là quy tắc nên có.
+    preferences: dict[tuple[str, int], str] = field(default_factory=dict)
 
     @property
     def n_days(self) -> int:
@@ -168,6 +170,22 @@ class Problem:
         ht = self.ruleset["hours_target"]
         working = sum(1 for d in range(self.n_days) if not self.is_sunday(d) and not self.is_holiday(d))
         return working * int(ht["hours_per_working_day"])
+
+    def full_weeks(self) -> list[list[int]]:
+        """Các tuần trọn vẹn (Thứ 2 – Chủ nhật) nằm hẳn trong kỳ, mỗi tuần là danh sách chỉ số ngày."""
+        out, d = [], 0
+        while d < self.n_days and self.days[d].weekday() != 0:
+            d += 1
+        while d + 7 <= self.n_days:
+            out.append(list(range(d, d + 7)))
+            d += 7
+        return out
+
+    def week_hours_range(self) -> tuple[int, int] | None:
+        """Khoảng giờ mỗi tuần (min_hours_per_week..max_hours_per_week); None nếu khoa không đặt."""
+        ht = self.ruleset["hours_target"]
+        lo, hi = int(ht.get("min_hours_per_week") or 0), int(ht.get("max_hours_per_week") or 0)
+        return (lo, hi or 10_000) if lo or hi else None
 
     def hours_range(self) -> tuple[int, int]:
         """Khoảng tổng giờ/tháng cho phép của điều dưỡng nội trú (min_hours..max_hours)."""

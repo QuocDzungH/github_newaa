@@ -1,0 +1,16 @@
+# Chạy:   docker compose up -d --build     → mở http://127.0.0.1:8501
+# Dừng:   docker compose down               (giữ dữ liệu)
+# Xóa dữ liệu demo, tạo lại từ đầu:   docker compose down -v
+services:
+  app:
+    build: .
+    image: sc04-xep-lich:latest
+    container_name: sc04-xep-lich
+    ports:
+      - "127.0.0.1:8501:8501"     # chỉ mở trên máy này, không mở ra mạng LAN
+    volumes:
+      - sc04-data:/app/data/local
+    restart: unless-stopped
+
+volumes:
+  sc04-data:

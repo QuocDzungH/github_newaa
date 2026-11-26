@@ -1,0 +1,12 @@
+# Mở app cho các máy khác CÙNG MẠNG NỘI BỘ (ví dụ buổi đo với người dùng), dùng kèm file chính:
+#   docker compose -f docker-compose.yml -f docker-compose.lan.yml up -d --build
+#   → máy khác mở http://<IP máy này>:8501   (xem IP: ipconfig, dòng IPv4 của Wi-Fi/Ethernet)
+# Quay lại chỉ mở trên máy này:
+#   docker compose up -d
+#
+# Lưu ý: tài khoản demo dùng chung mật khẩu dễ đoán. Chỉ bật trên mạng tin cậy, tắt ngay sau buổi thử.
+# Không dùng trên Wi-Fi công cộng. Dữ liệu trong app là giả lập; không nhập dữ liệu thật.
+services:
+  app:
+    ports: !override
+      - "0.0.0.0:8501:8501"

@@ -5,7 +5,9 @@ Không chứa logic xếp lịch; chỉ gọi roster_core và io_excel.
 """
 from __future__ import annotations
 
+import copy
 import io
+import json
 import re
 import tempfile
 import uuid
@@ -25,14 +27,69 @@ from roster_core.period import (HISTORY_DAYS, month_label, month_title, next_per
 from roster_core.validator import LOI, validate
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_RULESET = ROOT / "rulesets" / "khoa_san_dieu_duong.json"
+RULESET_DIR = ROOT / "rulesets"
+DEFAULT_RULESET_ID = "khoa_san_dieu_duong"
+DEFAULT_RULESET = RULESET_DIR / f"{DEFAULT_RULESET_ID}.json"
 Cell = tuple[str, int]
 _FILL_RE = re.compile(r"^[0-9A-F]{6}$")
+_RS_ID_RE = re.compile(r"^[a-z0-9_]{1,60}$")
 
 
-@lru_cache(maxsize=4)
-def ruleset(path: str = str(DEFAULT_RULESET)) -> Ruleset:
-    return Ruleset.load(path)
+def merge_rules(base: dict, over: dict) -> dict:
+    """Gộp điều kiện khoa tự chỉnh (over) vào bộ quy tắc gốc (base), theo từng mục con."""
+    out = copy.deepcopy(base)
+    for k, v in over.items():
+        out[k] = merge_rules(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
+    return out
+
+
+@lru_cache(maxsize=64)
+def ruleset(path: str = str(DEFAULT_RULESET), overrides: str = "") -> Ruleset:
+    """Bộ quy tắc từ file, cộng điều kiện khoa tự chỉnh (chuỗi JSON, rỗng = không chỉnh)."""
+    rs = Ruleset.load(path)
+    return Ruleset(merge_rules(rs.data, json.loads(overrides))) if overrides else rs
+
+
+def ruleset_path(rid: str | None) -> str:
+    """Đường dẫn file quy tắc theo mã (tên file trong rulesets/, không có .json).
+
+    Nhận cả cách ghi cũ "khoa_san_dieu_duong v2". Mã sai hoặc không có file thì dùng bộ mặc định.
+    """
+    rid = (rid or "").strip().split(" ")[0]
+    p = RULESET_DIR / f"{rid}.json"
+    return str(p) if _RS_ID_RE.match(rid) and p.is_file() else str(DEFAULT_RULESET)
+
+
+def ruleset_id(path: str) -> str:
+    return Path(path).stem
+
+
+def rulesets() -> list[dict]:
+    """Các bộ quy tắc có trong rulesets/: mã, tên hiển thị, phiên bản, đã được khoa xác nhận chưa.
+
+    template: bộ mẫu ("la_mau"); simulated: bộ giả lập do nhóm tự đặt ("gia_lap"); unconfirmed: một trong hai.
+    diff: các điểm khác bộ Khoa Sản ("khac_khoa_san"), để hiện trên màn hình.
+    """
+    out = []
+    for p in sorted(RULESET_DIR.glob("*.json")):
+        if not _RS_ID_RE.match(p.stem):
+            continue
+        try:
+            rs = ruleset(str(p))
+        except Exception:        # file hỏng không làm sập màn hình quản trị
+            continue
+        tpl, sim = bool(rs.data.get("la_mau")), bool(rs.data.get("gia_lap"))
+        out.append({"id": p.stem, "name": rs.data.get("ten") or p.stem, "version": rs.data.get("version", "?"),
+                    "template": tpl, "simulated": sim, "unconfirmed": tpl or sim,
+                    "status": rs.data.get("trang_thai", ""), "diff": rs.data.get("khac_khoa_san") or []})
+    return out
+
+
+def ruleset_info(rid: str | None) -> dict:
+    rid = ruleset_id(ruleset_path(rid))
+    return next((r for r in rulesets() if r["id"] == rid),
+                {"id": rid, "name": rid, "version": "?", "template": False, "simulated": False,
+                 "unconfirmed": False, "status": "", "diff": []})
 
 
 # ---------- Chạy một lần từ file (CLI, kiểm thử) --------------------------------------------
@@ -83,23 +140,32 @@ class RosterDoc:
     version: str = field(default_factory=lambda: uuid.uuid4().hex[:12])
     origin: str = "file"            # file / mau / thang_moi / xep_lich
     note: str = ""                  # mô tả ngắn nguồn gốc lịch, hiện trên màn hình
+    ruleset_path: str = str(DEFAULT_RULESET)   # bộ quy tắc của khoa sở hữu lịch này
+    rule_overrides: str = ""                    # điều kiện khoa tự chỉnh (JSON), đè lên bộ quy tắc
 
     @property
     def days(self) -> list[date]:
         return self.raw.days
 
 
-def open_roster(name: str, data: bytes, origin: str = "file", note: str = "") -> RosterDoc:
+def rs(doc: RosterDoc) -> Ruleset:
+    """Bộ quy tắc của lịch đang mở (theo khoa, gồm cả điều kiện khoa tự chỉnh)."""
+    return ruleset(doc.ruleset_path, doc.rule_overrides)
+
+
+def open_roster(name: str, data: bytes, origin: str = "file", note: str = "",
+                ruleset_path: str | None = None, overrides: str = "") -> RosterDoc:
     """Đọc file Excel theo mẫu của khoa. Ném InputError nếu file sai."""
+    rp = ruleset_path or str(DEFAULT_RULESET)
     with tempfile.TemporaryDirectory() as tmp:
         p = Path(tmp) / "lich.xlsx"
         p.write_bytes(data)
         raw = read_roster(p)
         layout = read_layout(p, raw)
-    problem = build_problem(raw, ruleset())            # kiểm tra mã ca, ngày, mã nhân viên trùng
+    problem = build_problem(raw, ruleset(rp, overrides))   # kiểm tra mã ca, ngày, mã nhân viên trùng
     grid = dict(problem.prefilled)
     return RosterDoc(name=name, source=data, raw=raw, layout=layout, grid=grid, pinned=set(grid),
-                     fills=dict(layout.fills), origin=origin, note=note)
+                     fills=dict(layout.fills), origin=origin, note=note, ruleset_path=rp, rule_overrides=overrides)
 
 
 def _wb_bytes(wb) -> bytes:
@@ -133,25 +199,30 @@ def next_month_days(doc: RosterDoc | None, today: date) -> list[date]:
     return next_period(doc.days if doc else period_containing(today))
 
 
-def new_month(doc: RosterDoc | None, today: date) -> RosterDoc:
+def new_month(doc: RosterDoc | None, today: date, ruleset_path: str | None = None,
+              dept_name: str = "", overrides: str | None = None, staff_names: tuple[str, str] | None = None) -> RosterDoc:
     """Tạo lịch tháng sau.
 
     Có lịch đang mở: giữ danh sách nhân sự, khối, chức danh; dòng hành chính lặp lại nhịp tuần
     (AD, 1/2…) của tháng này, bỏ ngày nghỉ; dòng nội trú để trống chờ xếp; mang 2 ngày cuối
     tháng này sang sheet Thang_truoc để giữ quy tắc nghỉ sau ca N.
     Chưa mở lịch nào: tạo tháng kế tiếp của tháng hiện tại với danh sách nhân sự giả lập.
+    ruleset_path: bộ quy tắc của khoa (mặc định giữ bộ của lịch cũ); dept_name: tên khoa ghi đầu file.
     """
+    rp = ruleset_path or (doc.ruleset_path if doc else str(DEFAULT_RULESET))
+    ov = overrides if overrides is not None else (doc.rule_overrides if doc else "")
     days = next_month_days(doc, today)
     label = month_label(days)
     fname = f"Lich_truc_thang_{days[-1].month}_{days[-1].year}.xlsx"
     if doc is None:
         from synthetic import generator as gen
 
-        data = _wb_bytes(gen.build(days[0], len(days), {}))
-        return open_roster(fname, data, origin="thang_moi",
+        data = _wb_bytes(gen.build(days[0], len(days), {}, dept=gen.dept_title(dept_name),
+                                   names=staff_names or gen.NURSE_NAMES))
+        return open_roster(fname, data, origin="thang_moi", ruleset_path=rp, overrides=ov,
                            note=f"Lịch {label} mới tạo (danh sách nhân sự giả lập). Nhập ngày nghỉ rồi bấm Xếp lịch.")
 
-    rs = ruleset()
+    rs = ruleset(rp, ov)
     holidays = set(rs["hours_target"]["holidays"])
     prev_label = month_label(doc.days)
     rows: list[SheetRow] = []
@@ -170,10 +241,10 @@ def new_month(doc: RosterDoc | None, today: date) -> RosterDoc:
     notes = [f"Lịch tạo từ lịch {prev_label}: giữ danh sách nhân sự và nhịp tuần của các dòng hành chính; "
              f"dòng nội trú để trống chờ xếp.",
              "Sheet Thang_truoc: 2 ngày cuối của lịch tháng trước, dùng để giữ quy tắc nghỉ sau ca N."]
-    wb = build_workbook(days, rows, title=month_title(days), dept=doc.layout.dept or "KHOA SẢN",
+    wb = build_workbook(days, rows, title=month_title(days), dept=doc.layout.dept or dept_name.upper() or "KHOA",
                         legend=doc.layout.legend or None, notes=notes, history=history,
                         history_days=doc.days[-HISTORY_DAYS:])
-    return open_roster(fname, _wb_bytes(wb), origin="thang_moi",
+    return open_roster(fname, _wb_bytes(wb), origin="thang_moi", ruleset_path=rp, overrides=ov,
                        note=f"Lịch {label} mới tạo từ lịch {prev_label}. Dòng hành chính đã điền theo nhịp tuần cũ. "
                             f"Nhập ngày nghỉ (P…) rồi bấm Xếp lịch.")
 
@@ -186,7 +257,7 @@ def with_edits(doc: RosterDoc, edits: dict | None) -> RosterDoc:
     """
     if not edits:
         return doc
-    valid = ruleset().valid_codes
+    valid = rs(doc).valid_codes
     rows, n = doc.raw.rows, len(doc.days)
     grid, pinned, blocked, fills = dict(doc.grid), set(doc.pinned), set(doc.blocked), dict(doc.fills)
 
@@ -223,22 +294,25 @@ def with_edits(doc: RosterDoc, edits: dict | None) -> RosterDoc:
     return replace(doc, grid=grid, pinned=pinned, blocked=blocked, fills=fills)
 
 
-def problem_of(doc: RosterDoc, for_solver: bool = False) -> Problem:
+def problem_of(doc: RosterDoc, for_solver: bool = False,
+               prefs: dict[Cell, str] | None = None) -> Problem:
     """Dựng bài toán từ lịch đang mở.
 
     for_solver=False: mọi ô hiện có (để kiểm tra lịch đang hiện).
     for_solver=True: chỉ ô giữ nguyên (dòng hành chính và ô đã ghim); ô máy xếp trước đó được xếp lại;
     ô người dùng đã xóa phải để trống.
     """
-    rs = ruleset()
+    rules = rs(doc)
     n = len(doc.days)
     rows = []
     for r in doc.raw.rows:
-        fixed = rs.classify(r.code) == FIXED
+        fixed = rules.classify(r.code) == FIXED
         cells = [doc.grid.get((r.code, d)) if (not for_solver or fixed or (r.code, d) in doc.pinned) else None
                  for d in range(n)]
         rows.append(replace(r, cells=cells))
-    return build_problem(replace(doc.raw, rows=rows), rs, blocked=doc.blocked if for_solver else None)
+    problem = build_problem(replace(doc.raw, rows=rows), rules, blocked=doc.blocked if for_solver else None)
+    problem.preferences = dict(prefs or {})
+    return problem
 
 
 def check(doc: RosterDoc) -> tuple[Problem, list[Violation]]:
@@ -254,9 +328,11 @@ class SolveOutcome:
     violations: list[Violation]     # validator độc lập so với đầu vào của lần xếp này
 
 
-def solve_doc(doc: RosterDoc, time_limit: float | None = None) -> SolveOutcome:
-    """Xếp lịch: giữ ô đã ghim, xếp lại các ô còn lại. Không xếp được thì không đổi lịch."""
-    problem = problem_of(doc, for_solver=True)
+def solve_doc(doc: RosterDoc, time_limit: float | None = None,
+              prefs: dict[Cell, str] | None = None) -> SolveOutcome:
+    """Xếp lịch: giữ ô đã ghim, xếp lại các ô còn lại. Không xếp được thì không đổi lịch.
+    prefs: nguyện vọng ca của nhân viên (mã NV, chỉ số ngày) -> loại; máy cố đáp ứng, không bảo đảm."""
+    problem = problem_of(doc, for_solver=True, prefs=prefs)
     result = solve(problem, time_limit)
     if result.status not in (OPTIMAL, FEASIBLE) or not result.grid:
         return SolveOutcome(None, result, [])

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from ortools.sat.python import cp_model
 
+from . import preferences as pf
 from .constraints import ModelBundle
 from .models import INPATIENT, RESERVE
 
@@ -37,11 +38,11 @@ def ad_target_for(problem, d: int) -> int:
     return int(t["weekday"])
 
 
-def staff_hours_expr(bundle: ModelBundle, s: str):
+def staff_hours_expr(bundle: ModelBundle, s: str, days: list[int] | None = None):
     p = bundle.problem
     rs = p.ruleset
     expr = 0
-    for d in range(p.n_days):
+    for d in (range(p.n_days) if days is None else days):
         pre = p.prefilled.get((s, d))
         if pre is not None and (s, d, pre) not in bundle.x:
             expr += rs.hours_of(pre)
@@ -131,6 +132,19 @@ def add_objective(bundle: ModelBundle) -> None:
         terms.append(dev)                                   # càng gần định mức càng tốt
         terms.append(w["hours_deviation_per_hour"] * out)   # phạt nặng khi ra ngoài khoảng cho phép
 
+    # 6b. Giờ mỗi tuần trọn vẹn (Thứ 2 – Chủ nhật) trong khoảng khoa đặt, nếu có (điều kiện khoa tự chỉnh)
+    wk = p.week_hours_range()
+    if wk:
+        wlo, whi = wk
+        ww = int(w.get("weekly_hours_out", 5))
+        for s in inpatient:
+            for k, days in enumerate(p.full_weeks()):
+                h = staff_hours_expr(bundle, s.code, days)
+                out = m.NewIntVar(0, 400, f"wout_{s.code}_{k}")
+                m.Add(out >= wlo - h)
+                m.Add(out >= h - whi)
+                terms.append(ww * out)
+
     # 7. Chia đều ca đêm, ngày Chủ nhật đi làm và ca CN (call N)
     if inpatient:
         nights = [sum(x[s.code, d, "N"] for d in range(n)) for s in inpatient]
@@ -139,6 +153,20 @@ def add_objective(bundle: ModelBundle) -> None:
         for name, vals, weight in (("night", nights, w["night_spread"]), ("sun", suns, w["sunday_spread"]),
                                    ("cn", cns, w["cn_spread"])):
             terms.append(weight * _spread(m, vals, n, name))
+
+    # 8. Nguyện vọng ca của nhân viên (muốn nghỉ, muốn D/N, không muốn đêm): phạt mỗi nguyện vọng không đáp ứng
+    wp = pf.weight(p.ruleset)
+    for (s, d), kind in p.preferences.items():
+        if not 0 <= d < n or (s, d, "D") not in x:
+            continue                                        # người không do máy xếp, hoặc ngày ngoài kỳ
+        if kind == pf.OFF:
+            terms.append(wp * bundle.work(s, d, pf.WORK))
+        elif kind == pf.WANT_D:
+            terms.append(wp * (1 - x[s, d, "D"]))
+        elif kind == pf.WANT_N:
+            terms.append(wp * (1 - x[s, d, "N"]))
+        elif kind == pf.NO_N:
+            terms.append(wp * x[s, d, "N"])
 
     m.Minimize(sum(terms))
     add_rotation_hint(bundle)

@@ -22,12 +22,27 @@ from roster_core.period import month_title
 
 FIXED_HC = [("HCT1", "HsT", "44"), ("HCT2", "Hs", "44"), ("HC1", "TGCS", "48"), ("HC2", "Hs", "48"),
             ("HC3", "TGCS", "48"), ("HC4", "Hs", "48"), ("HC5", "Hs", "48"), ("HC6", "HC", "48"), ("HC7", "HC", "48")]
-INPATIENT = [f"LeadDD{g}" if i == 0 else f"NV{(g - 1) * 3 + i}" for g in range(1, 5) for i in range(4)]
+NURSE_NAMES = ("LeadDD", "NV")                # (tiền tố người đứng đầu tua, tiền tố thành viên)
+
+
+def inpatient_codes(names: tuple[str, str] = NURSE_NAMES) -> list[str]:
+    """16 người nội trú, 4 tua x 4: Lead{g} rồi 3 thành viên. Bác sĩ: ("LeadBS", "BS") -> LeadBS1, BS1, BS2…"""
+    lead, member = names
+    return [f"{lead}{g}" if i == 0 else f"{member}{(g - 1) * 3 + i}" for g in range(1, 5) for i in range(4)]
+
+
+INPATIENT = inpatient_codes()
 OUTSIDE = [("OUT1", "Hs", True), ("OUT2", "HTCS", True), ("OUT3", "Hs", False), ("OUT4", "Hs", False), ("OUT5", "DD", False)]
 RESERVE = {"OUT4", "OUT5"}
 CODES = ["AD", "1/2", "D", "N", "16", "P", "CN", "M", "L", "B", "KH", "TL", "O"]
 BLOCKS = ("Phòng khám/hành chính", "Nội trú", "Bên ngoài")
 DEPT = "KHOA SẢN (DỮ LIỆU GIẢ LẬP)"
+
+
+def dept_title(name: str = "") -> str:
+    """Dòng tên khoa ở đầu file: "KHOA NHI (DỮ LIỆU GIẢ LẬP)". Không có tên thì dùng tên mặc định."""
+    name = " ".join(name.replace("(giả lập)", "").split()).upper()
+    return f"{name} (DỮ LIỆU GIẢ LẬP)" if name else DEPT
 NOTES = [
     "Mã ca: AD = hành chính (8h); 1/2 = nửa buổi AD (4h); D = trực ngày 12h; N = trực đêm 12h; "
     "16 = ca 16h; P = nghỉ phép bù (tính 8h); CN = call N (không tính giờ).",
@@ -54,7 +69,8 @@ def fixed_pattern(code: str, days: list[date]) -> list[str | None]:
 def build(start: date, n_days: int, leaves: dict[tuple[str, int], str],
           filled: dict[tuple[str, int], str] | None = None,
           history: dict[str, list[str | None]] | None = None,
-          holidays: list[date] | None = None) -> Workbook:
+          holidays: list[date] | None = None, dept: str = DEPT,
+          names: tuple[str, str] = NURSE_NAMES) -> Workbook:
     """holidays: ngày lễ, tô tím hồng cả cột như khoa làm (dòng hành chính ngày đó để trống)."""
     days = [start + timedelta(days=i) for i in range(n_days)]
     hol = {days.index(h) for h in holidays or [] if h in days}
@@ -65,12 +81,12 @@ def build(start: date, n_days: int, leaves: dict[tuple[str, int], str],
 
     empty = [None] * n_days
     rows = [SheetRow(code, title, BLOCKS[0], cells(code, fixed_pattern(code, days))) for code, title, _ in FIXED_HC]
-    rows += [SheetRow(code, "Hs", BLOCKS[1], cells(code, empty), kind="noi_tru", lead=code.startswith("LeadDD"))
-             for code in INPATIENT]
+    rows += [SheetRow(code, "Hs", BLOCKS[1], cells(code, empty), kind="noi_tru", lead=code.startswith(names[0]))
+             for code in inpatient_codes(names)]
     rows += [SheetRow(code, title, BLOCKS[2], cells(code, fixed_pattern(code, days)),
                       kind="du_phong" if code in RESERVE else "co_dinh") for code, title, _ in OUTSIDE]
     hdays = [start - timedelta(days=k) for k in range(max((len(v) for v in (history or {}).values()), default=0), 0, -1)]
-    wb = build_workbook(days, rows, title=month_title(days), dept=DEPT, notes=NOTES,
+    wb = build_workbook(days, rows, title=month_title(days), dept=dept, notes=NOTES,
                         history=history, history_days=hdays)
     if hol:
         paint_holidays(wb.worksheets[0], days, [days[i] for i in sorted(hol)])

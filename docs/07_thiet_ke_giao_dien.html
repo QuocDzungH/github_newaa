@@ -1,0 +1,1103 @@
+<title>Giao diện Xếp lịch trực</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+<style>
+/* Bố cục: tài liệu đặc tả một cột, mục lục dính bên trái trên màn rộng; mỗi màn hình gồm khung desktop + khung điện thoại 375px.
+   Khung ứng dụng (.app) luôn nền trắng theo yêu cầu; phần tài liệu xung quanh theo theme người xem. */
+:root{
+  --bg:#f6f8f8; --surface:#ffffff; --fg:#17201f; --muted:#5b6866; --line:#d9e0df; --accent:#0f6e66; --accent-soft:#e2f1ef;
+  --font:"Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --mono:ui-monospace, "Cascadia Mono", Consolas, monospace;
+  /* Ứng dụng: cố định nền trắng, không đổi theo dark mode */
+  --app-bg:#ffffff; --app-fg:#1f2328; --app-muted:#5f6b72; --app-line:#d6dbe0; --app-side:#f3f6f6; --app-primary:#0f6e66; --app-primary-fg:#ffffff;
+  --ok:#1a7f37; --ok-bg:#dcf3e2; --warn:#8a5a00; --warn-bg:#fff1cc; --err:#b42318; --err-bg:#fde7e5; --info-bg:#e6f0fb; --info:#1d4f91;
+  /* Mã ca: màu theo yêu cầu, chữ luôn tối */
+  --c-D:#FFE699; --c-N:#9DC3E6; --c-AD:#C6E0B4; --c-CN:#5BC0DE; --c-P:#B4A7E5; --c-NB:#A9D18E; --c-half:#F8CBAD; --c-16:#F4B183; --c-off:#E7E6E6;
+  --col-sun:#E2EFDA; --col-hol:#F2CFE6; --cell-fg:#1a1a1a;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#111716; --surface:#1a2221; --fg:#e6ecea; --muted:#9aa8a5; --line:#2f3b39; --accent:#5ccfc2; --accent-soft:#183634; color-scheme:dark } }
+:root[data-theme="dark"]{ --bg:#111716; --surface:#1a2221; --fg:#e6ecea; --muted:#9aa8a5; --line:#2f3b39; --accent:#5ccfc2; --accent-soft:#183634; color-scheme:dark }
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 64px}
+.wrap{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:200px minmax(0,1fr);gap:40px}
+@media (max-width:1000px){.wrap{grid-template-columns:minmax(0,1fr);gap:16px}}
+nav.toc{position:sticky;top:calc(env(safe-area-inset-top,0px) + 16px);align-self:start;font-size:13px}
+nav.toc ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+nav.toc a{color:var(--muted);text-decoration:none;display:block;padding:4px 8px;border-radius:6px}
+nav.toc a:hover,nav.toc a:focus-visible{color:var(--fg);background:var(--accent-soft);outline:none}
+nav.toc .grp{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 8px 2px;font-weight:600}
+@media (max-width:1000px){nav.toc{position:static}nav.toc ol{flex-direction:row;flex-wrap:wrap}nav.toc .grp{display:none}nav.toc a{border:1px solid var(--line)}}
+main{min-width:0;display:flex;flex-direction:column;gap:56px}
+h1{font-size:2rem;line-height:1.2;margin:0 0 8px;text-wrap:balance;letter-spacing:-.01em}
+h2{font-size:1.4rem;margin:0;text-wrap:balance;letter-spacing:-.005em}
+h3{font-size:1.05rem;margin:0}
+p{margin:0;max-width:68ch}
+.lede{color:var(--muted);max-width:72ch}
+section{display:flex;flex-direction:column;gap:16px;scroll-margin-top:16px}
+.sec-head{display:flex;flex-direction:column;gap:6px;border-top:2px solid var(--fg);padding-top:12px}
+.eyebrow{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 10px;color:var(--muted);background:var(--surface)}
+.notes{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.notes ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+.notes b{font-weight:600}
+.pair{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.pair>*{min-width:0}
+.label{font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:500}
+.scroll{overflow-x:auto;max-width:100%;padding-bottom:4px}
+table.doc{border-collapse:collapse;width:100%;font-size:14px;background:var(--surface)}
+table.doc th,table.doc td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+table.doc th{font-weight:600;font-size:13px;background:var(--accent-soft)}
+table.doc code{font-family:var(--mono);font-size:12.5px}
+ol.qs{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:8px;max-width:80ch}
+ol.qs li::marker{color:var(--accent);font-weight:600}
+.qs .where{font-size:12px;color:var(--muted)}
+
+/* ===== Khung ứng dụng (luôn nền trắng) ===== */
+.app{background:var(--app-bg);color:var(--app-fg);border:1px solid var(--app-line);border-radius:10px;overflow:hidden;font-size:13px;line-height:1.45;
+  box-shadow:0 1px 2px rgba(0,0,0,.06),0 8px 24px rgba(0,0,0,.06)}
+.app.desk{width:1040px}
+.app.phone{width:min(375px,100%);border-radius:22px}
+.urlbar{display:flex;align-items:center;gap:8px;background:#eef1f3;border-bottom:1px solid var(--app-line);padding:6px 12px;font-size:11px;color:var(--app-muted)}
+.urlbar i{width:9px;height:9px;border-radius:50%;background:#cfd6da;display:inline-block}
+.urlbar span{background:#fff;border-radius:5px;padding:2px 10px;margin-left:6px;font-family:var(--mono)}
+.phone .urlbar{justify-content:center}
+.shell{display:grid;grid-template-columns:210px minmax(0,1fr);min-height:420px}
+.side{background:var(--app-side);border-right:1px solid var(--app-line);padding:14px 12px;display:flex;flex-direction:column;gap:12px}
+.who{display:flex;flex-direction:column;gap:2px}
+.who b{font-size:13px}
+.who small{color:var(--app-muted);font-size:11.5px}
+.menu{display:flex;flex-direction:column;gap:1px}
+.menu a{display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border-radius:6px;color:var(--app-fg);text-decoration:none}
+.menu a.on{background:#fff;box-shadow:inset 3px 0 0 var(--app-primary);font-weight:600}
+.count{background:var(--err);color:#fff;border-radius:999px;font-size:10.5px;padding:0 6px;font-weight:600;line-height:17px}
+.side .foot{margin-top:auto;display:flex;flex-direction:column;gap:6px;font-size:11.5px;color:var(--app-muted)}
+.side .foot .row{display:flex;gap:6px}
+.pane{padding:16px 20px;display:flex;flex-direction:column;gap:14px;min-width:0;overflow-x:auto}
+.app{max-width:100%}
+.phone .pane{padding:14px 16px}
+.pane h4{font-size:17px;margin:0;font-weight:700}
+.pane h5{font-size:13.5px;margin:0;font-weight:600}
+.sub{color:var(--app-muted);font-size:12px}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--app-line);background:#fff;color:var(--app-fg);border-radius:7px;padding:6px 12px;font:inherit;font-weight:500;white-space:nowrap}
+.btn.pri{background:var(--app-primary);border-color:var(--app-primary);color:var(--app-primary-fg)}
+.btn.danger{color:var(--err);border-color:#f1b8b2}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--app-primary)}
+.btn.sm{padding:3px 9px;font-size:12px}
+.btn.block{width:100%;justify-content:center;padding:10px 12px}
+.btn[aria-disabled="true"]{opacity:.45}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.between{justify-content:space-between}
+.field{display:flex;flex-direction:column;gap:3px;min-width:0}
+.field>span{font-size:11.5px;color:var(--app-muted);font-weight:500}
+.input{border:1px solid var(--app-line);border-radius:7px;padding:6px 9px;background:#fff;color:var(--app-fg);min-height:30px;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.input.ph{color:#8a949b}
+.input.sel::after{content:"▾";color:var(--app-muted);font-size:11px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.phone .grid3,.phone .grid4{grid-template-columns:repeat(2,minmax(0,1fr))}
+.box{border:1px solid var(--app-line);border-radius:9px;padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--app-line);overflow-x:auto}
+.tabs span{padding:7px 11px;border-bottom:2px solid transparent;color:var(--app-muted);white-space:nowrap;font-weight:500}
+.tabs span.on{border-color:var(--app-primary);color:var(--app-fg);font-weight:600}
+table.t{border-collapse:collapse;width:100%;font-size:12.5px}
+table.t th,table.t td{border-bottom:1px solid var(--app-line);padding:6px 8px;text-align:left;white-space:nowrap}
+table.t th{font-size:11.5px;color:var(--app-muted);font-weight:600;background:#f7f9fa}
+table.t td.num,table.t th.num{text-align:right;font-variant-numeric:tabular-nums}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;border-radius:999px;padding:1px 8px;white-space:nowrap}
+.pill.draft{background:#eef1f3;color:#4a555c}
+.pill.lock{background:var(--ok-bg);color:var(--ok)}
+.pill.wait{background:var(--warn-bg);color:var(--warn)}
+.pill.no{background:var(--err-bg);color:var(--err)}
+.pill.info{background:var(--info-bg);color:var(--info)}
+.pill.late{background:#fde3cf;color:#8a3b00}
+.assume{display:inline-flex;align-items:center;gap:3px;font-size:10.5px;font-weight:600;border:1px dashed #b07d00;color:#7a5600;background:#fff8e1;border-radius:4px;padding:0 5px;white-space:nowrap;vertical-align:1px}
+.note-ok,.note-warn,.note-err,.note-info{border-radius:8px;padding:9px 12px;display:flex;gap:8px;align-items:flex-start;font-size:12.5px}
+.note-ok{background:var(--ok-bg);color:#11461f}
+.note-warn{background:var(--warn-bg);color:#5a3b00}
+.note-err{background:var(--err-bg);color:#7a1910}
+.note-info{background:var(--info-bg);color:#123764}
+.note-ok b,.note-warn b,.note-err b,.note-info b{font-weight:600}
+.check{display:flex;gap:8px;align-items:flex-start}
+.check i{width:15px;height:15px;border:1.5px solid #7a8590;border-radius:3px;flex:none;margin-top:1px;background:#fff}
+.check i.on{background:var(--app-primary);border-color:var(--app-primary);position:relative}
+.check i.on::after{content:"";position:absolute;left:4px;top:1px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+/* Thẻ chỉ số */
+.kpi{border:1px solid var(--app-line);border-radius:9px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.kpi small{font-size:11.5px;color:var(--app-muted);font-weight:500}
+.kpi b{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.25}
+.kpi em{font-style:normal;font-size:11.5px;color:var(--app-muted)}
+.kpi.ok{box-shadow:inset 0 3px 0 var(--ok)}
+.kpi.warn{box-shadow:inset 0 3px 0 #d89b00}
+.kpi.err{box-shadow:inset 0 3px 0 var(--err)}
+/* Ô mã ca */
+.sh{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:22px;padding:0 4px;border-radius:4px;font-weight:700;font-size:12px;color:var(--cell-fg);background:var(--c-off)}
+.sh.D{background:var(--c-D)}.sh.N{background:var(--c-N)}.sh.AD{background:var(--c-AD)}.sh.CN{background:var(--c-CN)}.sh.P{background:var(--c-P)}.sh.NB{background:var(--c-NB)}.sh.h{background:var(--c-half)}.sh.s16{background:var(--c-16)}
+.sh.empty{background:transparent;border:1px dashed var(--app-line)}
+/* Bảng lịch người × ngày */
+table.roster{border-collapse:separate;border-spacing:0;font-size:11.5px;font-variant-numeric:tabular-nums}
+table.roster th,table.roster td{border-right:1px solid #e3e7ea;border-bottom:1px solid #e3e7ea;height:22px;min-width:25px;text-align:center;padding:0;position:relative;color:var(--cell-fg)}
+table.roster thead th{background:#f7f9fa;font-weight:600;font-size:10.5px;line-height:1.1;padding:2px 0;color:#38424a}
+table.roster th.name{position:sticky;left:0;z-index:2;background:#f7f9fa;text-align:left;padding:0 8px;min-width:78px;font-weight:600;font-size:11.5px;color:var(--app-fg)}
+table.roster th.name small{font-weight:400;color:var(--app-muted);font-size:10px;margin-left:3px}
+table.roster td.tot{min-width:46px;font-weight:600;background:#fafbfc}
+table.roster td.tot.bad{color:var(--err)}
+table.roster .sun{background:var(--col-sun)}
+table.roster .hol{background:var(--col-hol)}
+table.roster td.c-D{background:var(--c-D)}table.roster td.c-N{background:var(--c-N)}table.roster td.c-AD{background:var(--c-AD)}table.roster td.c-CN{background:var(--c-CN)}table.roster td.c-P{background:var(--c-P)}table.roster td.c-NB{background:var(--c-NB)}table.roster td.c-h{background:var(--c-half)}table.roster td.c-16{background:var(--c-16)}
+table.roster td{font-weight:600}
+table.roster td.err::after{content:"";position:absolute;top:0;right:0;border-style:solid;border-width:0 7px 7px 0;border-color:transparent var(--err) transparent transparent}
+table.roster td.dirty{outline:1.5px dashed var(--app-primary);outline-offset:-3px}
+table.roster td.selc{box-shadow:inset 0 0 0 2px #1a73e8}
+table.roster td.handle::before{content:"";position:absolute;right:-3px;bottom:-3px;width:6px;height:6px;background:#1a73e8;border:1px solid #fff;z-index:1}
+table.roster td.edited::before{content:"✎";position:absolute;left:1px;top:-2px;font-size:8px;color:#333}
+table.roster tr.me th.name,table.roster tr.me td{box-shadow:inset 0 0 0 999px rgba(255,230,0,.28)}
+table.roster tr.me th.name{background:#fff6bf}
+table.roster tr.grp td,table.roster tr.grp th{border-top:2px solid #b9c2c9}
+table.roster tfoot th,table.roster tfoot td{background:#f7f9fa;font-weight:600;color:#38424a}
+table.roster tfoot td.low{color:var(--err)}
+table.roster.locked td{cursor:default}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11.5px;color:var(--app-muted);align-items:center}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+/* Lịch tháng ô vuông */
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal .wd{font-size:10.5px;text-align:center;color:var(--app-muted);font-weight:600}
+.cal .d{aspect-ratio:1/1.05;max-width:100%;border-radius:7px;border:1px solid #e3e7ea;display:flex;flex-direction:column;justify-content:space-between;padding:3px 4px;position:relative;background:#fff;color:var(--cell-fg)}
+.cal .d small{font-size:10px;font-variant-numeric:tabular-nums}
+.cal .d b{font-size:16px;font-weight:700;text-align:center;line-height:1;padding-bottom:5px}
+.cal .d.past{opacity:.45}
+.cal .d.today{border:2.5px solid #1f2328;box-shadow:0 0 0 2px #fff inset}
+.cal .d.pick{outline:2.5px solid var(--app-primary);outline-offset:1px}
+.cal .d.blank{border:none;background:transparent}
+.cal .d .pen{position:absolute;left:4px;bottom:3px;font-size:11px}
+.cal .d.c-D{background:var(--c-D)}.cal .d.c-N{background:var(--c-N)}.cal .d.c-AD{background:var(--c-AD)}.cal .d.c-CN{background:var(--c-CN)}.cal .d.c-P{background:var(--c-P)}.cal .d.c-NB{background:var(--c-NB)}
+/* Thông báo trong ứng dụng */
+.bell{border:1px solid #f0d27a;background:#fffaeb;border-radius:9px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.bell .row{flex-wrap:nowrap;align-items:flex-start}
+.bell p{font-size:12.5px}
+/* Thẻ yêu cầu */
+.req{border:1px solid var(--app-line);border-radius:9px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.req .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap}
+.req .top b{font-size:13.5px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:12.5px}
+.kv dt{color:var(--app-muted)}.kv dd{margin:0}
+/* Bảng xem trước thay đổi */
+table.diff td .arrow{color:var(--app-muted);padding:0 4px}
+table.diff tr.newerr td{background:#fff5f4}
+/* Hộp xác nhận lỗi */
+.confirm{border:1.5px solid var(--err);border-radius:9px;padding:12px;display:flex;flex-direction:column;gap:9px;background:#fffafa}
+.confirm h6{margin:0;font-size:13px;color:var(--err);font-weight:700}
+.confirm ul{margin:0;padding-left:18px;font-size:12.5px}
+/* Điện thoại */
+.topbar{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-bottom:1px solid var(--app-line);background:#fff}
+.topbar b{font-size:14px}
+.topbar .ham{font-size:18px;line-height:1}
+.bottomnav{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--app-line);background:#fff;font-size:10.5px;text-align:center}
+.bottomnav span{padding:7px 2px 9px;color:var(--app-muted);display:flex;flex-direction:column;gap:2px;align-items:center;position:relative}
+.bottomnav span i{font-style:normal;font-size:16px;line-height:1.1}
+.bottomnav span.on{color:var(--app-primary);font-weight:600}
+.bottomnav .count{position:absolute;top:3px;left:55%}
+.list{display:flex;flex-direction:column}
+.list>div{display:grid;grid-template-columns:70px 44px 1fr;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--app-line);font-size:12.5px}
+.list small{color:var(--app-muted);font-size:11px;display:block}
+.cardsel{border:1px solid var(--app-line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.cardsel h5{font-size:14px}
+svg.chart text{font-family:var(--font);font-size:10.5px;fill:#5f6b72}
+.cmp{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.darkdemo{background:#14191c;color:#e9edef;border-radius:9px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.darkdemo .sub{color:#9fb0b8}
+@media (prefers-reduced-motion:no-preference){nav.toc a{transition:background .15s}}
+</style>
+
+<div class="wrap">
+<nav class="toc" aria-label="Mục lục">
+  <ol>
+    <li class="grp">Tổng quan</li>
+    <li><a href="#tong-quan">Nguyên tắc</a></li>
+    <li><a href="#so-do">Sơ đồ màn hình</a></li>
+    <li><a href="#thanh-phan">Thành phần dùng chung</a></li>
+    <li class="grp">Vào ứng dụng</li>
+    <li><a href="#dang-nhap">Đăng nhập, chọn khoa</a></li>
+    <li><a href="#khung">Khung trang, thanh bên</a></li>
+    <li class="grp">Người xếp lịch</li>
+    <li><a href="#ky-lich">1. Các kỳ lịch</a></li>
+    <li><a href="#xep-sua">2. Xếp / sửa lịch</a></li>
+    <li><a href="#sau-chot">3. Điều chỉnh sau chốt</a></li>
+    <li><a href="#duyet-nghi">4. Yêu cầu nghỉ chờ duyệt</a></li>
+    <li><a href="#gio-thua">5. Giờ thừa</a></li>
+    <li><a href="#excel">6. Nhập / xuất Excel</a></li>
+    <li class="grp">Nhân viên</li>
+    <li><a href="#lich-toi">1. Lịch của tôi</a></li>
+    <li><a href="#yeu-cau">2. Yêu cầu của tôi</a></li>
+    <li><a href="#lich-khoa">3. Lịch cả khoa</a></li>
+    <li><a href="#gio-toi">4. Giờ của tôi</a></li>
+    <li class="grp">Khác</li>
+    <li><a href="#quan-tri">Quản trị</a></li>
+    <li><a href="#thong-bao">Lời thông báo</a></li>
+    <li><a href="#cau-hoi">Câu hỏi cần làm rõ</a></li>
+  </ol>
+</nav>
+
+<main>
+<header>
+  <div class="eyebrow">SC-04 · Bản thiết kế giao diện · Wireframe</div>
+  <h1>Giao diện Xếp lịch trực</h1>
+  <p class="lede">Wireframe cho người xếp lịch (Trưởng khoa, Điều dưỡng trưởng), nhân viên xem lịch và quản trị. Mỗi màn hình có bản desktop và bản điện thoại rộng 375px. Mọi mã nhân viên, tên và số liệu trong trang là dữ liệu giả lập.</p>
+  <div class="meta">
+    <span class="chip">Cập nhật 25/11/2026</span>
+    <span class="chip">Kỳ mẫu: 26/11/2026 – 25/12/2026 (Đã chốt) · 26/12/2026 – 25/01/2027 (Nháp)</span>
+    <span class="chip">“Hôm nay” trong ví dụ: Thứ Bảy 28/11/2026</span>
+  </div>
+</header>
+
+<!-- ============ TỔNG QUAN ============ -->
+<section id="tong-quan">
+  <div class="sec-head"><div class="eyebrow">Tổng quan</div><h2>Nguyên tắc thiết kế</h2></div>
+  <div class="notes">
+    <ul>
+      <li><b>Tự hiểu, không cần hướng dẫn.</b> Mỗi trang có một tiêu đề, một câu mô tả việc cần làm, và tối đa một nút chính (màu đậm). Nút đặt tên theo đúng việc xảy ra: “Duyệt”, “Chốt lịch”, không dùng “OK”, “Xử lý”.</li>
+      <li><b>Xem trước rồi mới áp dụng.</b> Mọi thay đổi lịch đều hiện bảng Trước → Sau và kết quả kiểm tra quy tắc trước khi bấm áp dụng.</li>
+      <li><b>Lỗi phải nói việc cần làm.</b> Mỗi thông báo gồm: chuyện gì xảy ra + bấm gì tiếp theo. Xem mục <a href="#thong-bao">Lời thông báo</a>.</li>
+      <li><b>Nền trắng.</b> Ứng dụng luôn nền trắng. Ô có màu mã ca luôn dùng chữ tối (#1A1A1A), nên vẫn đọc được khi trình duyệt bật dark mode.</li>
+      <li><b>Điện thoại cho nhân viên.</b> Màn hình rộng 375px, lề 16px, trang không cuộn ngang. Bảng rộng (lịch cả khoa) cuộn ngang bên trong khung riêng, cột Mã NV đứng yên.</li>
+      <li><b>Quyền ở máy chủ.</b> Giao diện chỉ ẩn nút không dùng được. Nếu máy chủ từ chối, hiện thông báo “Bạn không có quyền…” (xem mục Lời thông báo).</li>
+      <li><b>Giả định có nhãn.</b> Quy tắc chưa được khoa xác nhận luôn có nhãn <span class="assume">giả định</span> ngay cạnh tên quy tắc hoặc con số.</li>
+      <li><b>Offline.</b> Chạy ở 127.0.0.1, không tải font hay thư viện từ mạng trong bản thật (wireframe này dùng font web chỉ để trình bày). Đăng nhập chỉ ở mức demo, bản thật dùng SSO.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="so-do">
+  <div class="sec-head"><div class="eyebrow">Tổng quan</div><h2>Sơ đồ màn hình</h2>
+    <p class="lede">Đăng nhập → Chọn khoa → trang mặc định theo vai trò. Vai trò tính theo từng khoa; người thuộc nhiều khoa chọn khoa ở bước 2 và đổi khoa bằng nút trên thanh bên.</p></div>
+  <div class="scroll">
+  <table class="doc">
+    <thead><tr><th>Mã</th><th>Màn hình</th><th>Vai trò</th><th>Mặc định?</th><th>Trên điện thoại</th></tr></thead>
+    <tbody>
+      <tr><td><code>C1</code></td><td>Đăng nhập</td><td>Mọi người</td><td>–</td><td>Một cột</td></tr>
+      <tr><td><code>C2</code></td><td>Chọn khoa</td><td>Mọi người</td><td>Bỏ qua nếu chỉ thuộc 1 khoa</td><td>Thẻ xếp dọc</td></tr>
+      <tr><td><code>X1</code></td><td>Các kỳ lịch</td><td>XEP_LICH</td><td>Có</td><td>Bảng thành danh sách thẻ</td></tr>
+      <tr><td><code>X2</code></td><td>Xếp / sửa lịch</td><td>XEP_LICH</td><td></td><td>Chỉ xem và sửa từng ô; khuyên dùng máy tính</td></tr>
+      <tr><td><code>X3</code></td><td>Điều chỉnh sau chốt (4 tab)</td><td>XEP_LICH</td><td></td><td>Dùng được, bảng xem trước xếp dọc</td></tr>
+      <tr><td><code>X4</code></td><td>Yêu cầu nghỉ chờ duyệt</td><td>XEP_LICH</td><td></td><td>Dùng được đầy đủ</td></tr>
+      <tr><td><code>X5</code></td><td>Giờ thừa</td><td>XEP_LICH</td><td></td><td>Bảng cuộn ngang trong khung</td></tr>
+      <tr><td><code>X6</code></td><td>Nhập / xuất Excel</td><td>XEP_LICH</td><td></td><td>Một cột</td></tr>
+      <tr><td><code>V1</code></td><td>Lịch của tôi</td><td>XEM</td><td>Có</td><td>Ưu tiên thiết kế</td></tr>
+      <tr><td><code>V2</code></td><td>Yêu cầu của tôi (3 tab)</td><td>XEM</td><td></td><td>Ưu tiên thiết kế</td></tr>
+      <tr><td><code>V3</code></td><td>Lịch cả khoa</td><td>XEM</td><td></td><td>Bảng cuộn ngang trong khung</td></tr>
+      <tr><td><code>V4</code></td><td>Giờ của tôi</td><td>XEM</td><td></td><td>Một cột</td></tr>
+      <tr><td><code>A1–A3</code></td><td>Khoa · Tài khoản · Gán vai trò</td><td>Quản trị</td><td>A1</td><td>Một cột</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<!-- ============ THÀNH PHẦN ============ -->
+<section id="thanh-phan">
+  <div class="sec-head"><div class="eyebrow">Tổng quan</div><h2>Thành phần dùng chung</h2>
+    <p class="lede">Các khối dưới đây dùng lại ở mọi màn hình. Mã màu ca lấy đúng theo file mẫu của khoa; các màu có nhãn giả định chưa có trong yêu cầu.</p></div>
+
+  <div class="app" style="max-width:100%">
+    <div class="pane">
+      <h5>Ô lịch theo màu mã ca</h5>
+      <div class="legend" id="legend-full"></div>
+      <div class="row" style="gap:16px">
+        <span class="sub">Cột Chủ nhật: <span class="sh" style="background:var(--col-sun)">CN</span> nền xanh lá nhạt <span class="assume">giả định #E2EFDA</span></span>
+        <span class="sub">Cột ngày lễ: <span class="sh" style="background:var(--col-hol)">01/01</span> tím hồng <span class="assume">giả định #F2CFE6</span></span>
+        <span class="sub">Ô lỗi: góc đỏ · Ô chưa lưu: viền đứt · Ô đổi sau chốt: ✎</span>
+      </div>
+      <div class="darkdemo">
+        <span class="sub">Trên nền tối (dark mode), ô vẫn giữ màu sáng và chữ tối:</span>
+        <div class="row" id="legend-dark"></div>
+      </div>
+
+      <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px">
+        <div class="box">
+          <h5>Thẻ chỉ số</h5>
+          <div class="grid2">
+            <div class="kpi ok"><small>Quy tắc bắt buộc đạt</small><b>10/10</b><em>Không còn lỗi</em></div>
+            <div class="kpi err"><small>Quy tắc bắt buộc đạt</small><b>9/10</b><em>1 ô lỗi, xem tab Kiểm tra</em></div>
+          </div>
+          <span class="sub">Gạch màu trên đầu thẻ: xanh = đạt, vàng = cảnh báo, đỏ = lỗi. Số to, nhãn nhỏ, một dòng giải thích.</span>
+        </div>
+        <div class="box">
+          <h5>Nhãn trạng thái và nhãn giả định</h5>
+          <div class="row">
+            <span class="pill draft">Nháp</span><span class="pill lock">Đã chốt</span><span class="pill wait">Chờ duyệt</span>
+            <span class="pill info">Chờ đồng nghiệp đồng ý</span><span class="pill lock">Đã duyệt</span><span class="pill no">Từ chối</span><span class="pill draft">Đã rút</span><span class="pill late">Gửi muộn</span>
+          </div>
+          <div class="row"><span>Định mức giờ 200–216h</span><span class="assume">giả định</span></div>
+          <span class="sub">Nhãn giả định: viền đứt màu vàng nâu, đặt sát sau chữ nó áp dụng. Rê chuột (hoặc chạm) hiện: “Quy tắc này nhóm tự đặt, khoa chưa xác nhận.”</span>
+        </div>
+        <div class="box">
+          <h5>Hộp thông báo</h5>
+          <div class="bell"><div class="row between"><b>🔔 2 thông báo mới</b><span class="btn sm">Đã xem</span></div>
+            <p>Lịch của bạn đã thay đổi: <b>01/12 N → P</b>. Người sửa: Điều dưỡng trưởng (giả lập), 27/11 14:05.</p></div>
+          <div class="note-ok">✅ <span><b>Đã lưu nháp 3 ô.</b> Lịch chưa chốt, nhân viên chưa thấy thay đổi.</span></div>
+          <div class="note-err">⛔ <span><b>Chưa lưu được.</b> Phiên đăng nhập đã hết. Đăng nhập lại, các ô bạn vừa sửa vẫn còn trên màn hình.</span></div>
+        </div>
+        <div class="box">
+          <h5>Bảng xem trước thay đổi</h5>
+          <table class="t diff"><thead><tr><th>Mã NV</th><th>Ngày</th><th>Trước</th><th>Sau</th><th>Kiểm tra</th></tr></thead>
+          <tbody>
+            <tr><td>NV3</td><td>01/12 T3</td><td><span class="sh N">N</span></td><td><span class="sh P">P</span></td><td>✅</td></tr>
+            <tr class="newerr"><td>NV9</td><td>01/12 T3</td><td><span class="sh empty"></span></td><td><span class="sh N">N</span></td><td>⚠️ 1 lỗi mới</td></tr>
+          </tbody></table>
+          <span class="sub">Dòng sinh lỗi mới tô nền đỏ nhạt. Ô trống = nghỉ.</span>
+        </div>
+        <div class="box" style="grid-column:1/-1">
+          <h5>Hộp xác nhận lỗi (khi thay đổi sinh lỗi quy tắc bắt buộc mới)</h5>
+          <div class="confirm">
+            <h6>Thay đổi này tạo 1 lỗi quy tắc bắt buộc mới</h6>
+            <ul><li>NV9, 02/12: làm D ngay sau ca N 01/12 (sau N phải nghỉ ban ngày).</li></ul>
+            <label class="check"><i></i><span>Tôi đã xem lỗi trên và vẫn muốn áp dụng. Lý do sẽ ghi vào nhật ký sửa.</span></label>
+            <div class="row"><span class="btn pri" aria-disabled="true">Áp dụng</span><span class="btn">Quay lại sửa</span><span class="sub">Nút Áp dụng chỉ bật khi đã tick.</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ĐĂNG NHẬP ============ -->
+<section id="dang-nhap">
+  <div class="sec-head"><div class="eyebrow">C1 · C2</div><h2>Đăng nhập và chọn khoa</h2>
+    <p class="lede">Đăng nhập bằng tên đăng nhập và mật khẩu chỉ có trong bản demo; bản thật thay bằng nút “Đăng nhập bằng tài khoản bệnh viện” (SSO). Sau đó chọn khoa bằng thẻ. Người chỉ thuộc một khoa vào thẳng trang mặc định.</p></div>
+  <div class="pair">
+    <div><div class="label">Desktop · Chọn khoa</div><div class="scroll">
+      <div class="app desk" style="width:820px">
+        <div class="urlbar"><i></i><i></i><i></i><span>127.0.0.1:8501/chon-khoa</span></div>
+        <div class="pane" style="padding:28px 36px">
+          <div class="row between"><div><h4>Chọn khoa để làm việc</h4><span class="sub">Bạn có vai trò ở 2 khoa. Có thể đổi khoa bất cứ lúc nào bằng nút “Đổi khoa” ở thanh bên.</span></div><span class="btn ghost">Đăng xuất</span></div>
+          <div class="grid3">
+            <div class="cardsel"><h5>Khoa Sản</h5><div class="row"><span class="pill info">XEP_LICH</span></div><div class="sub">Mã NV trong lịch: <b>LeadDD1</b></div><div class="sub">2 đổi ca, 3 yêu cầu nghỉ đang chờ bạn</div><span class="btn pri block">Vào khoa</span></div>
+            <div class="cardsel"><h5>Khoa Nhi (giả lập)</h5><div class="row"><span class="pill draft">XEM</span></div><div class="sub">Mã NV trong lịch: <b>NV9</b></div><div class="sub">&nbsp;</div><span class="btn block">Vào khoa</span></div>
+          </div>
+        </div>
+      </div></div></div>
+    <div><div class="label">Điện thoại · Đăng nhập (demo)</div>
+      <div class="app phone">
+        <div class="urlbar"><span>127.0.0.1:8501</span></div>
+        <div class="pane" style="gap:14px;padding-block:28px">
+          <h4>Xếp lịch trực</h4>
+          <span class="note-info">ℹ️ <span>Bản demo, chỉ dùng tài khoản giả lập. Bản thật đăng nhập bằng tài khoản bệnh viện.</span></span>
+          <label class="field"><span>Tên đăng nhập</span><div class="input ph">vd. nv3.demo</div></label>
+          <label class="field"><span>Mật khẩu</span><div class="input ph">••••••••</div></label>
+          <span class="btn pri block">Đăng nhập</span>
+          <div class="note-err">⛔ <span><b>Sai tên đăng nhập hoặc mật khẩu.</b> Kiểm tra lại. Sai 5 lần, tài khoản bị khóa 15 phút; nhờ quản trị mở khóa nếu cần.</span></div>
+        </div>
+      </div></div>
+  </div>
+</section>
+
+<!-- ============ KHUNG TRANG ============ -->
+<section id="khung">
+  <div class="sec-head"><div class="eyebrow">Khung trang</div><h2>Thanh bên và điều hướng</h2>
+    <p class="lede">Desktop: thanh bên cố định bên trái. Điện thoại: thanh trên có nút ☰ mở đúng thanh bên đó dạng ngăn kéo; riêng vai trò XEM có thêm 4 nút dưới đáy màn hình cho 4 trang, để dùng một tay.</p></div>
+  <div class="pair">
+    <div class="notes" style="flex:1 1 380px">
+      <b>Thanh bên luôn có</b>
+      <ul>
+        <li>Tên người dùng: “Điều dưỡng trưởng (giả lập)”.</li>
+        <li>Khoa và vai trò: “Khoa Sản · XEP_LICH”.</li>
+        <li>Menu theo vai trò (XEP_LICH: 6 mục; XEM: 4 mục; Quản trị: 3 mục). Số đỏ cạnh mục = việc đang chờ.</li>
+        <li>Nút <b>Đổi khoa</b> (chỉ hiện khi có từ 2 khoa), <b>Đăng xuất</b>.</li>
+        <li>“Phiên hết hạn lúc 16:45”. Còn 5 phút thì dòng này chuyển màu vàng; hết phiên thì hiện thông báo đăng nhập lại, giữ các ô đang sửa trên màn hình.</li>
+      </ul>
+    </div>
+    <div><div class="label">Điện thoại · Ngăn kéo thanh bên (XEM)</div>
+      <div class="app phone">
+        <div class="topbar"><span class="ham">✕</span><b>Menu</b><span></span></div>
+        <div class="side" style="border:none;min-height:360px">
+          <div class="who"><b>Điều dưỡng NV3 (giả lập)</b><small>Khoa Sản · XEM · Mã NV: NV3</small></div>
+          <div class="menu"><a class="on">Lịch của tôi</a><a>Yêu cầu của tôi <span class="count">1</span></a><a>Lịch cả khoa</a><a>Giờ của tôi</a></div>
+          <div class="foot"><span>Phiên hết hạn lúc 16:45</span><div class="row"><span class="btn sm">Đổi khoa</span><span class="btn sm">Đăng xuất</span></div></div>
+        </div>
+      </div></div>
+  </div>
+</section>
+
+<!-- ============ X1 CÁC KỲ ============ -->
+<section id="ky-lich">
+  <div class="sec-head"><div class="eyebrow">Người xếp lịch · X1</div><h2>1. Các kỳ lịch</h2>
+    <p class="lede">Trang mặc định của người xếp lịch. Bảng các kỳ ở trên, khu tạo kỳ mới ở dưới. Kỳ của khoa chạy từ ngày 26 tháng này đến ngày 25 tháng sau.</p></div>
+  <div class="scroll"><div class="app desk">
+    <div class="urlbar"><i></i><i></i><i></i><span>127.0.0.1:8501/ky-lich</span></div>
+    <div class="shell">
+      <aside class="side" data-side="xep" data-on="0"></aside>
+      <div class="pane">
+        <div><h4>Các kỳ lịch</h4><span class="sub">Chọn một kỳ để xếp, sửa hoặc xem. Kỳ đã chốt chỉ sửa được ở trang “Điều chỉnh sau chốt”.</span></div>
+        <table class="t">
+          <thead><tr><th>Kỳ</th><th>Trạng thái</th><th>Kỳ trước</th><th>Kỳ sau</th><th>Người chốt</th><th>Lúc chốt</th><th></th></tr></thead>
+          <tbody>
+            <tr><td><b>Kỳ 01/2027</b> · 26/12/2026 – 25/01/2027</td><td><span class="pill draft">Nháp</span></td><td>Kỳ 12/2026</td><td>–</td><td>–</td><td>–</td><td><span class="btn sm pri">Mở để xếp/sửa</span></td></tr>
+            <tr><td><b>Kỳ 12/2026</b> · 26/11 – 25/12/2026</td><td><span class="pill lock">Đã chốt</span></td><td>Kỳ 11/2026</td><td>Kỳ 01/2027</td><td>Điều dưỡng trưởng (giả lập)</td><td>20/11/2026 15:32</td><td><span class="btn sm">Mở để xếp/sửa</span></td></tr>
+            <tr><td><b>Kỳ 11/2026</b> · 26/10 – 25/11/2026</td><td><span class="pill lock">Đã chốt</span></td><td>Kỳ 10/2026</td><td>Kỳ 12/2026</td><td>Trưởng khoa (giả lập)</td><td>21/10/2026 09:10</td><td><span class="btn sm">Mở để xếp/sửa</span></td></tr>
+          </tbody>
+        </table>
+        <div class="box">
+          <h5>Tạo kỳ mới</h5>
+          <div class="grid3">
+            <label class="box" style="gap:6px"><span class="check"><i class="on" style="border-radius:50%"></i><b>Kỳ kế tiếp</b></span><span class="sub">26/01/2027 – 25/02/2027. Lấy danh sách nhân sự và nhịp D → N → nghỉ → nghỉ nối từ Kỳ 01/2027.</span></label>
+            <label class="box" style="gap:6px"><span class="check"><i style="border-radius:50%"></i><b>Từ file Excel</b></span><span class="sub">Tải lên file lịch đúng mẫu của khoa (.xlsx, tối đa 5 MB).</span></label>
+            <label class="box" style="gap:6px"><span class="check"><i style="border-radius:50%"></i><b>Nhân sự giả lập</b></span><span class="sub">Dùng danh sách LeadDD1–4, NV1–12, HC1–7, OUT1–5.</span>
+              <div class="grid2"><div class="field"><span>Ngày bắt đầu</span><div class="input">26/01/2027</div></div><div class="field"><span>Ngày kết thúc</span><div class="input">25/02/2027</div></div></div></label>
+          </div>
+          <div class="row"><span class="btn pri">Tạo kỳ 02/2027</span><span class="sub">Kỳ mới ở trạng thái Nháp, chưa ai thấy cho đến khi chốt.</span></div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+  <div class="notes"><b>Trên điện thoại:</b><ul><li>Mỗi kỳ là một thẻ: dòng 1 tên kỳ + nhãn trạng thái, dòng 2 khoảng ngày, dòng 3 “Chốt bởi … lúc …”, nút “Mở để xếp/sửa” rộng hết thẻ.</li><li>Khu Tạo kỳ mới: 3 lựa chọn xếp dọc.</li></ul></div>
+</section>
+
+<!-- ============ X2 XẾP SỬA ============ -->
+<section id="xep-sua">
+  <div class="sec-head"><div class="eyebrow">Người xếp lịch · X2</div><h2>2. Xếp / sửa lịch</h2>
+    <p class="lede">Màn hình làm việc chính. Thanh nút dính trên đầu khi cuộn. Bảng sửa như Excel: gõ mã vào ô, kéo chọn vùng, kéo góc ô để điền, Ctrl+Z hoàn tác, Ctrl+C / Ctrl+V chép dán. Ví dụ bên dưới là Kỳ 01/2027 (Nháp), có 3 ô chưa lưu và 1 ô lỗi.</p></div>
+  <div class="scroll"><div class="app desk" style="width:1240px">
+    <div class="urlbar"><i></i><i></i><i></i><span>127.0.0.1:8501/xep-lich?ky=2027-01</span></div>
+    <div class="shell">
+      <aside class="side" data-side="xep" data-on="1"></aside>
+      <div class="pane">
+        <div class="row between"><div><h4>Kỳ 01/2027 · 26/12/2026 – 25/01/2027 <span class="pill draft">Nháp</span></h4><span class="sub">Lưu nháp lần cuối 10:42 hôm nay. Nhân viên chỉ thấy lịch sau khi chốt.</span></div></div>
+        <div class="box" style="position:sticky;top:0;background:#fff;z-index:3">
+          <div class="row between">
+            <div class="row"><span class="btn">⚙️ Xếp lịch giúp tôi</span><span class="btn pri">💾 Lưu nháp (3)</span><span class="btn">⬇️ Tải file Excel</span><span class="btn">🔒 Chốt lịch</span></div>
+            <label class="field" style="flex:1 1 260px;max-width:380px"><span>Lý do sửa (không bắt buộc, ghi vào nhật ký)</span><div class="input ph">vd. NV8 xin nghỉ 05–06/01</div></label>
+          </div>
+        </div>
+        <div class="grid4">
+          <div class="kpi err"><small>Quy tắc bắt buộc đạt</small><b>9/10</b><em>1 ô lỗi: NV5 ngày 27/12</em></div>
+          <div class="kpi warn"><small>Cảnh báo</small><b>4</b><em>Thiếu giờ, số người AD</em></div>
+          <div class="kpi"><small>Khoảng tổng giờ <span class="assume">giả định 200–216h</span></small><b id="hrs-range">–</b><em id="hrs-note">–</em></div>
+          <div class="kpi"><small>Thời gian máy xếp</small><b>8,4 giây</b><em>Lần xếp gần nhất 10:31</em></div>
+        </div>
+        <div class="legend" id="legend-x2"></div>
+        <div class="scroll" style="border:1px solid var(--app-line);border-radius:8px"><table class="roster" id="roster-draft"></table></div>
+        <div class="sub">Chọn vùng: kéo chuột · Kéo ô vuông xanh ở góc để điền tiếp · Gõ mã không hợp lệ (vd. “X”) thì ô hiện viền đỏ và gợi ý: “Mã không có. Dùng D, N, AD, CN, P, NB, 1/2, 16, M, L, B, KH, TL, O hoặc để trống.”</div>
+        <div class="tabs"><span class="on">✅ Kiểm tra quy tắc</span><span>📊 Thống kê</span><span>📝 Nhật ký sửa (12)</span></div>
+        <table class="t">
+          <thead><tr><th>Quy tắc bắt buộc</th><th>Kết quả</th><th>Chi tiết</th></tr></thead>
+          <tbody id="rules-tbody"></tbody>
+        </table>
+        <table class="t"><thead><tr><th>Cảnh báo (không chặn chốt)</th><th>Chi tiết</th></tr></thead>
+          <tbody>
+            <tr><td>Tổng giờ ngoài khoảng 200–216h <span class="assume">giả định</span></td><td id="warn-hours">–</td></tr>
+            <tr><td>Số người làm AD ngày thường 10–14 <span class="assume">giả định</span></td><td>31/12: 9 người. Thêm 1 người AD.</td></tr>
+            <tr><td>Ca D ngày 27/12 có 5 người</td><td>Thừa 1 người so với 4 người/ca.</td></tr>
+          </tbody></table>
+        <div class="box">
+          <h5>Chốt lịch khi còn lỗi</h5>
+          <div class="confirm">
+            <h6>Lịch còn 1 lỗi quy tắc bắt buộc</h6>
+            <ul><li>NV5, 27/12: làm D ngay sau ca N 26/12.</li></ul>
+            <label class="check"><i></i><span>Tôi đã xem lỗi và vẫn chốt lịch. Nhân viên sẽ thấy lịch ngay sau khi chốt.</span></label>
+            <div class="row"><span class="btn pri" aria-disabled="true">Chốt lịch</span><span class="btn">Quay lại sửa</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+  <div class="pair">
+    <div class="notes" style="flex:1 1 420px"><b>Hành vi</b>
+      <ul>
+        <li><b>Xếp lịch giúp tôi</b>: máy giữ nguyên ô đã điền sẵn và ô nghỉ, xếp các ô còn trống. Đang chạy: nút đổi thành “Đang xếp… (tối đa 60 giây)”. Xong: “Đã xếp xong 412 ô. Kiểm tra bảng rồi bấm Lưu nháp.”</li>
+        <li><b>Lưu nháp (3)</b>: số = ô đã sửa chưa lưu; ô chưa lưu có viền đứt. Rời trang khi còn ô chưa lưu → hỏi “Bạn có 3 ô chưa lưu. Lưu nháp trước khi rời trang?”.</li>
+        <li><b>Chốt lịch</b>: hỏi xác nhận; còn lỗi bắt buộc thì phải tick hộp xác nhận. Sau khi chốt, nút đổi thành <b>Mở lại chốt</b> và bảng chuyển chỉ xem (nền ô hơi xám, không gõ được, con trỏ thường).</li>
+        <li><b>Mở lại chốt</b>: hỏi lý do (bắt buộc ở bước này), cảnh báo “Nhân viên sẽ thấy lịch trở lại trạng thái Nháp cho đến khi chốt lại”.</li>
+        <li><b>Dòng tổng</b> dưới bảng: số người D, N, CN mỗi ngày; số dưới mức yêu cầu tô đỏ.</li>
+        <li><b>Nhật ký sửa</b>: Lúc · Người sửa · Mã NV · Ngày · Trước → Sau · Lý do.</li>
+      </ul></div>
+    <div class="notes" style="flex:1 1 300px"><b>Trên điện thoại</b>
+      <ul><li>Hiện dòng: “Bảng lịch rộng, nên sửa trên máy tính.”</li><li>Vẫn xem được 4 thẻ chỉ số, danh sách lỗi, nút Chốt lịch.</li><li>Sửa từng ô: chạm ô → bảng chọn mã ca hiện từ dưới lên (các nút mã ca lớn).</li><li>Không có kéo điền, chọn vùng trên điện thoại.</li></ul></div>
+  </div>
+</section>
+
+<!-- ============ X3 SAU CHỐT ============ -->
+<section id="sau-chot">
+  <div class="sec-head"><div class="eyebrow">Người xếp lịch · X3</div><h2>3. Điều chỉnh sau chốt</h2>
+    <p class="lede">Sửa giữa tháng cho kỳ đã chốt mà không mở lại chốt. Ngày đã qua bị khóa (ô xám, có 🔒). Mọi thay đổi theo cùng một trình tự: chọn → xem trước → (tick xác nhận nếu sinh lỗi mới) → áp dụng → người bị đổi ca nhận thông báo trong ứng dụng.</p></div>
+  <div class="scroll"><div class="app desk">
+    <div class="urlbar"><i></i><i></i><i></i><span>127.0.0.1:8501/dieu-chinh?ky=2026-12</span></div>
+    <div class="shell">
+      <aside class="side" data-side="xep" data-on="2"></aside>
+      <div class="pane">
+        <div><h4>Điều chỉnh sau chốt · Kỳ 12/2026 <span class="pill lock">Đã chốt</span></h4><span class="sub">Hôm nay 28/11. Các ngày 26/11–27/11 đã qua, không sửa được.</span></div>
+        <div class="tabs"><span class="on">Đổi ca chờ duyệt <span class="count">2</span></span><span>Nghỉ đã duyệt chưa điền <span class="count">1</span></span><span>Thay người</span><span>Máy xếp lại phần còn lại</span></div>
+        <div class="grid2" style="grid-template-columns:280px minmax(0,1fr)">
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <div class="req" style="border-color:var(--app-primary);box-shadow:inset 3px 0 0 var(--app-primary)"><div class="top"><b>NV3 ⇄ NV9</b><span class="pill wait">Chờ bạn duyệt</span></div><span class="sub">Đổi ca · NV3 nhường N 09/12, nhận lại D 10/12 · NV9 đã đồng ý 27/11</span></div>
+            <div class="req"><div class="top"><b>NV11 → NV5</b><span class="pill wait">Chờ bạn duyệt</span></div><span class="sub">Nhường ca · N 04/12 · NV5 đã đồng ý 27/11</span></div>
+          </div>
+          <div class="box">
+            <div class="row between"><h5>NV3 đổi ca với NV9</h5><span class="btn sm">⬇️ Tải phiếu đổi trực</span></div>
+            <dl class="kv"><dt>Lý do</dt><dd>Việc gia đình tối 01/12.</dd><dt>Gửi lúc</dt><dd>26/11 21:10 · NV9 đồng ý 27/11 07:45</dd></dl>
+            <table class="t diff"><thead><tr><th>Mã NV</th><th>Ngày</th><th>Trước</th><th>Sau</th></tr></thead><tbody>
+              <tr><td>NV3</td><td>09/12 T4</td><td><span class="sh N">N</span></td><td><span class="sh empty"></span></td></tr>
+              <tr><td>NV9</td><td>09/12 T4</td><td><span class="sh empty"></span></td><td><span class="sh N">N</span></td></tr>
+              <tr><td>NV3</td><td>10/12 T5</td><td><span class="sh empty"></span></td><td><span class="sh D">D</span></td></tr>
+              <tr><td>NV9</td><td>10/12 T5</td><td><span class="sh D">D</span></td><td><span class="sh empty"></span></td></tr>
+            </tbody></table>
+            <div class="note-ok">✅ <span><b>Không có lỗi quy tắc bắt buộc mới.</b> NV3 cọc 4, NV9 cọc 4: cùng cọc. Tổng giờ của hai người không đổi.</span></div>
+            <label class="field"><span>Ghi chú gửi kèm (không bắt buộc)</span><div class="input ph">vd. Đã báo Lead tua 2</div></label>
+            <div class="row"><span class="btn pri">Duyệt và áp dụng</span><span class="btn danger">Từ chối</span><span class="sub">NV3 và NV9 nhận thông báo ngay sau khi bấm.</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+
+  <div class="label" style="margin-top:8px">Ba tab còn lại (phần nội dung)</div>
+  <div class="cmp">
+    <div class="app" style="flex:1 1 320px;min-width:0"><div class="pane">
+      <h5>b) Nghỉ đã duyệt chưa điền</h5>
+      <span class="sub">Yêu cầu nghỉ đã duyệt nhưng ca của người đó chưa có người thay.</span>
+      <div class="req"><div class="top"><b>NV4 nghỉ P · 09/12 T4</b><span class="pill lock">Đã duyệt 26/11</span></div>
+        <div class="row between"><span>Ca bị trống: <span class="sh D">D</span> tua 2, chỗ cọc 2</span></div>
+        <label class="field"><span>Người thay (máy gợi ý)</span><div class="input sel">NV7 · cọc 2 · ✅ · 208h sau khi nhận</div></label>
+        <div class="row"><span class="btn sm">Xem trước</span><span class="btn sm pri" aria-disabled="true">Áp dụng</span></div></div>
+    </div></div>
+    <div class="app" style="flex:1 1 380px;min-width:0"><div class="pane">
+      <h5>c) Thay người</h5>
+      <div class="grid3"><div class="field"><span>Nhân viên</span><div class="input sel">NV5</div></div><div class="field"><span>Ngày</span><div class="input sel">02/12 T4</div></div><div class="field"><span>Mã mới</span><div class="input sel">P</div></div></div>
+      <span class="sub">NV5 (cọc 3) đang làm <span class="sh N">N</span> ngày 02/12. Chọn người thay:</span>
+      <table class="t"><thead><tr><th>Người thay</th><th>Kiểm tra</th><th>Cọc</th><th class="num">Giờ sau</th><th>Ghi chú</th></tr></thead><tbody>
+        <tr><td><label class="check"><i class="on" style="border-radius:50%"></i>NV11</label></td><td>✅</td><td>3</td><td class="num">208h</td><td></td></tr>
+        <tr><td><label class="check"><i style="border-radius:50%"></i>NV10</label></td><td>✅</td><td>2</td><td class="num">212h</td><td>Khác cọc (3 → 2)</td></tr>
+        <tr><td><label class="check"><i style="border-radius:50%"></i>NV12</label></td><td>✅</td><td>4</td><td class="num">212h</td><td>Khác cọc (3 → 4), đang làm AD hôm đó</td></tr>
+        <tr><td><label class="check"><i style="border-radius:50%"></i>OUT4</label></td><td>✅</td><td>–</td><td class="num">36h</td><td>Người dự phòng</td></tr>
+        <tr><td><label class="check"><i style="border-radius:50%"></i>NV2</label></td><td>⚠️ 1 lỗi mới</td><td>3</td><td class="num">216h</td><td>Vừa trực N 01/12</td></tr>
+      </tbody></table>
+      <div class="row"><span class="btn sm">Xem trước</span><span class="btn sm pri" aria-disabled="true">Áp dụng</span></div>
+    </div></div>
+    <div class="app" style="flex:1 1 380px;min-width:0"><div class="pane">
+      <h5>d) Máy xếp lại phần còn lại</h5>
+      <div class="grid3"><div class="field"><span>Người</span><div class="input sel">NV10</div></div><div class="field"><span>Từ ngày – đến ngày</span><div class="input sel">07/12 – 13/12</div></div><div class="field"><span>Mã nghỉ</span><div class="input sel">B</div></div></div>
+      <div class="row"><span class="btn pri">Máy đề xuất</span><span class="sub">Máy đổi càng ít ô càng tốt, không động vào ngày đã qua.</span></div>
+      <div class="note-info">ℹ️ <span>Đề xuất đổi <b>9 ô</b> của 5 người. Không có lỗi bắt buộc mới; 1 cảnh báo: NV10 còn 140h.</span></div>
+      <table class="t diff"><thead><tr><th>Mã NV</th><th>Ngày</th><th>Trước</th><th>Sau</th></tr></thead><tbody>
+        <tr><td>NV10</td><td>07/12</td><td><span class="sh D">D</span></td><td><span class="sh">B</span></td></tr>
+        <tr><td>NV1</td><td>07/12</td><td><span class="sh empty"></span></td><td><span class="sh D">D</span></td></tr>
+        <tr><td colspan="4" class="sub">… 7 ô khác (bấm để xem hết)</td></tr></tbody></table>
+      <div class="row"><span class="btn pri">Áp dụng đề xuất</span><span class="btn">Bỏ đề xuất</span></div>
+    </div></div>
+  </div>
+  <div class="notes"><b>Trên điện thoại:</b><ul><li>4 tab thành thanh tab cuộn ngang. Danh sách thẻ yêu cầu ở trên; chạm thẻ mở chi tiết ở trang mới với nút “← Danh sách”.</li><li>Bảng xem trước giữ 4 cột (vừa 343px). Bảng người thay thành thẻ: tên + ✅/⚠️ dòng 1, “Cọc 2 · 208h · ghi chú” dòng 2.</li><li>Nút Duyệt / Từ chối dính ở đáy màn hình.</li></ul></div>
+</section>
+
+<!-- ============ X4 DUYỆT NGHỈ ============ -->
+<section id="duyet-nghi">
+  <div class="sec-head"><div class="eyebrow">Người xếp lịch · X4</div><h2>4. Yêu cầu nghỉ chờ duyệt</h2>
+    <p class="lede">Mỗi yêu cầu là một thẻ, đọc từ trên xuống: ai, ngày nào, nghỉ gì, vì sao, rồi các cảnh báo, rồi nút. Mục “Đã xử lý” thu gọn ở cuối trang.</p></div>
+  <div class="pair">
+    <div><div class="label">Desktop</div><div class="scroll"><div class="app desk" style="width:860px">
+      <div class="urlbar"><i></i><i></i><i></i><span>127.0.0.1:8501/duyet-nghi</span></div>
+      <div class="shell">
+        <aside class="side" data-side="xep" data-on="3"></aside>
+        <div class="pane">
+          <div><h4>Yêu cầu nghỉ chờ duyệt (3)</h4><span class="sub">Duyệt xong, ca bị trống chuyển sang tab “Nghỉ đã duyệt chưa điền” để chọn người thay.</span></div>
+          <div class="req">
+            <div class="top"><b>NV8 · P nghỉ phép · 06/12 – 07/12 (2 ngày)</b><span class="row"><span class="pill late">Gửi muộn</span><span class="sub">Gửi 22/11</span></span></div>
+            <dl class="kv"><dt>Lý do</dt><dd>Về quê đám cưới em gái.</dd><dt>Ca bị ảnh hưởng</dt><dd><span class="sh D">D</span> 06/12 · <span class="sh N">N</span> 07/12</dd></dl>
+            <div class="note-warn">⚠️ <span><b>06/12 thiếu người:</b> ca D còn 3/4 nếu duyệt. Cần chọn người thay sau khi duyệt.</span></div>
+            <div class="note-warn">⚠️ <span><b>Vượt phép năm:</b> NV8 đã dùng 11 ngày, duyệt thêm 2 ngày thành 13/12 ngày. <span class="assume">giả định 12 ngày/năm</span></span></div>
+            <label class="field"><span>Ghi chú cho NV8 (không bắt buộc)</span><div class="input ph">vd. Đã duyệt, nhớ bàn giao trước 05/12</div></label>
+            <div class="row"><span class="btn pri">Duyệt</span><span class="btn danger">Từ chối</span></div>
+          </div>
+          <div class="req">
+            <div class="top"><b>NV2 · NB nghỉ bù · 10/12</b><span class="sub">Gửi 08/11</span></div>
+            <dl class="kv"><dt>Lý do</dt><dd>Dùng giờ thừa kỳ 11.</dd></dl>
+            <div class="note-warn">⚠️ <span><b>Thiếu giờ:</b> NV2 còn 196h sau khi nghỉ (dưới 200h). <span class="assume">giả định</span></span></div>
+            <div class="row"><span class="btn pri">Duyệt</span><span class="btn danger">Từ chối</span></div>
+          </div>
+          <details><summary><b>Đã xử lý (14)</b> · bấm để xem</summary></details>
+        </div>
+      </div>
+    </div></div></div>
+    <div><div class="label">Điện thoại</div>
+      <div class="app phone">
+        <div class="topbar"><span class="ham">☰</span><b>Yêu cầu nghỉ (3)</b><span></span></div>
+        <div class="pane">
+          <div class="req">
+            <div class="top"><b>NV8 · P · 06/12 – 07/12</b><span class="pill late">Gửi muộn</span></div>
+            <dl class="kv"><dt>Lý do</dt><dd>Về quê đám cưới em gái.</dd><dt>Ca</dt><dd><span class="sh D">D</span> 06/12 · <span class="sh N">N</span> 07/12</dd></dl>
+            <div class="note-warn">⚠️ <span><b>06/12 thiếu người</b> ca D (3/4).</span></div>
+            <div class="note-warn">⚠️ <span><b>Vượt phép năm:</b> 13/12 ngày. <span class="assume">giả định</span></span></div>
+            <div class="input ph">Ghi chú cho NV8</div>
+            <div class="grid2"><span class="btn danger block">Từ chối</span><span class="btn pri block">Duyệt</span></div>
+          </div>
+          <div class="req"><div class="top"><b>NV2 · NB · 10/12</b></div><div class="note-warn">⚠️ <span>Thiếu giờ: còn 196h.</span></div></div>
+        </div>
+      </div></div>
+  </div>
+</section>
+
+<!-- ============ X5 GIỜ THỪA ============ -->
+<section id="gio-thua">
+  <div class="sec-head"><div class="eyebrow">Người xếp lịch · X5</div><h2>5. Giờ thừa</h2>
+    <p class="lede">Bảng số dư cuối kỳ (người × kỳ, kỳ cũ bên trái) và biểu đồ đường cho người được tick. Cách tính ghi ngay trên bảng.</p></div>
+  <div class="scroll"><div class="app desk">
+    <div class="urlbar"><i></i><i></i><i></i><span>127.0.0.1:8501/gio-thua</span></div>
+    <div class="shell">
+      <aside class="side" data-side="xep" data-on="4"></aside>
+      <div class="pane">
+        <div><h4>Giờ thừa <span class="assume">giả định</span></h4><span class="sub">Số dương: làm thừa giờ, được nghỉ bù (NB). Số âm: còn nợ giờ.</span></div>
+        <div class="note-info">ℹ️ <span><b>Cách tính:</b> giờ thừa tháng = giờ làm − định mức · số dư cuối kỳ = số dư đầu kỳ + giờ thừa tháng. Định mức đang dùng: 200h/kỳ. Khoa chưa xác nhận định mức và cách cộng dồn.</span></div>
+        <div class="grid2" style="grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)">
+          <table class="t" id="ot-table"></table>
+          <div class="box"><h5>Số dư cuối kỳ theo thời gian</h5><div id="ot-chart"></div><div class="legend" id="ot-legend"></div></div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============ X6 EXCEL ============ -->
+<section id="excel">
+  <div class="sec-head"><div class="eyebrow">Người xếp lịch · X6</div><h2>6. Nhập / xuất Excel</h2>
+    <p class="lede">Hai khối: tải file về và tải file lên. File tải về đúng mẫu của khoa, có thêm sheet Kiem_tra, Thong_ke, Ghi nợ.</p></div>
+  <div class="pair">
+    <div><div class="label">Desktop (phần nội dung)</div><div class="app" style="width:min(720px,100%)"><div class="pane">
+      <h4>Nhập / xuất Excel</h4>
+      <div class="box"><h5>Tải lịch về máy</h5>
+        <div class="row"><div class="field" style="flex:1 1 220px"><span>Kỳ</span><div class="input sel">Kỳ 12/2026 · Đã chốt</div></div><span class="btn pri" style="align-self:flex-end">⬇️ Tải file Excel</span></div>
+        <span class="sub">File gồm: sheet lịch theo mẫu của khoa · Kiem_tra (lỗi và cảnh báo) · Thong_ke (giờ, số ca) · Ghi nợ (số dư giờ thừa). Kỳ Nháp có chữ “NHÁP” ở tên file và đầu sheet.</span></div>
+      <div class="box"><h5>Tải file lên để tạo kỳ mới</h5>
+        <div style="border:1.5px dashed var(--app-line);border-radius:8px;padding:18px;text-align:center" class="sub">Kéo file .xlsx vào đây hoặc <b style="color:var(--app-primary)">chọn file</b> · tối đa 5 MB · chỉ dữ liệu giả lập</div>
+        <div class="note-ok">✅ <span><b>vao_binh_thuong.xlsx đọc được:</b> 28 người, 26/12/2026 – 25/01/2027, 64 ô điền sẵn. Bấm “Tạo kỳ” để mở bảng xếp.</span></div>
+        <div class="note-err">⛔ <span><b>File lớn hơn 5 MB.</b> Xóa các sheet không cần rồi tải lại.</span></div>
+        <div class="row"><span class="btn pri">Tạo kỳ 01/2027 từ file</span></div></div>
+    </div></div></div>
+    <div class="notes" style="flex:1 1 280px"><b>Lỗi khi đọc file (ví dụ)</b><ul>
+      <li>“File không đúng mẫu: không thấy dòng ngày ở dòng 6. Dùng nút Tải file mẫu giả lập để lấy mẫu đúng.”</li>
+      <li>“Ô F12 có mã ‘X’ không hợp lệ. Sửa trong Excel rồi tải lại, hoặc tạo kỳ rồi sửa trên bảng.”</li>
+      <li>“Đã có Kỳ 01/2027. Chọn kỳ khác hoặc xóa kỳ Nháp cũ trước.” <span class="assume">câu hỏi 9</span></li>
+    </ul><b>Trên điện thoại:</b> hai khối xếp dọc, nút rộng hết màn hình.</div>
+  </div>
+</section>
+
+<!-- ============ V1 LỊCH CỦA TÔI ============ -->
+<section id="lich-toi">
+  <div class="sec-head"><div class="eyebrow">Nhân viên · V1</div><h2>1. Lịch của tôi</h2>
+    <p class="lede">Trang mặc định của nhân viên, thiết kế cho điện thoại trước. Ví dụ: Điều dưỡng NV3 (tua 1, cọc 4), hôm nay Thứ Bảy 28/11/2026. Chạm một ngày để chọn; ngày 01/12 đang được chọn.</p></div>
+  <div class="pair">
+    <div><div class="label">Điện thoại · 375px</div>
+      <div class="app phone">
+        <div class="topbar"><span class="ham">☰</span><b>Lịch của tôi</b><span class="sub">NV3</span></div>
+        <div class="pane">
+          <div class="bell"><div class="row between"><b>🔔 Thông báo mới</b><span class="btn sm">Đã xem</span></div>
+            <p>Lịch của bạn đã thay đổi: <b>01/12 N → P</b> (yêu cầu nghỉ đã duyệt).</p></div>
+          <label class="field"><span>Kỳ</span><div class="input sel">Kỳ 12/2026 · 26/11 – 25/12</div></label>
+          <div class="grid2">
+            <div class="kpi"><small>Hôm nay · T7 28/11</small><b id="k-today">–</b><em id="k-today-s">–</em></div>
+            <div class="kpi"><small>Ca tới</small><b id="k-next">–</b><em id="k-next-s">–</em></div>
+            <div class="kpi"><small>Ngày nghỉ còn lại</small><b id="k-off">–</b><em>từ hôm nay đến 25/12</em></div>
+            <div class="kpi"><small>Giờ kỳ này</small><b id="my-hours">–</b><em>cho phép 200–216h <span class="assume">giả định</span></em></div>
+          </div>
+          <div class="cal" id="cal-phone"></div>
+          <div class="legend" style="font-size:10.5px"><span>Viền đậm: hôm nay</span><span>Mờ: đã qua</span><span>✎ đổi sau chốt</span></div>
+          <div class="box" style="gap:6px"><b>Thứ Ba 01/12 · <span class="sh P">P</span> nghỉ phép</b>
+            <div class="grid2"><span class="btn block">Xin nghỉ ngày này</span><span class="btn block">Đổi / nhường ca</span></div>
+            <span class="sub">Ngày đã qua: hai nút ẩn, hiện “Ngày đã qua, không gửi yêu cầu được.”</span></div>
+          <h5>Các ca sắp tới (14 ngày)</h5>
+          <div class="list" id="upcoming-phone"></div>
+          <span class="btn block">📅 Thêm vào lịch điện thoại (.ics)</span>
+          <div class="sub">Giờ thừa: đầu kỳ <b>+6h</b> · cuối kỳ dự kiến <b>+10h</b> <span class="assume">giả định</span></div>
+        </div>
+        <div class="bottomnav"><span class="on"><i>📅</i>Lịch</span><span><i>✉️</i>Yêu cầu<b class="count">1</b></span><span><i>👥</i>Cả khoa</span><span><i>⏱</i>Giờ</span></div>
+      </div></div>
+    <div style="flex:1 1 460px;min-width:0"><div class="label">Desktop (phần nội dung) · bảng “Các ca sắp tới”</div>
+      <div class="app"><div class="pane">
+        <table class="t"><thead><tr><th>Ngày</th><th>Ca</th><th>Giờ</th><th>Cùng tua</th><th>Đã điều chỉnh</th></tr></thead><tbody id="upcoming-desk"></tbody></table>
+        <span class="sub">Desktop: 4 thẻ chỉ số một hàng, lịch tháng bên trái (rộng 420px), bảng ca sắp tới bên phải.</span>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ V2 YÊU CẦU ============ -->
+<section id="yeu-cau">
+  <div class="sec-head"><div class="eyebrow">Nhân viên · V2</div><h2>2. Yêu cầu của tôi</h2>
+    <p class="lede">3 tab. Số trên tab “Đồng nghiệp hỏi tôi” là số yêu cầu đang chờ mình trả lời.</p></div>
+  <div class="pair">
+    <div><div class="label">Điện thoại · tab Xin nghỉ</div>
+      <div class="app phone">
+        <div class="topbar"><span class="ham">☰</span><b>Yêu cầu của tôi</b><span></span></div>
+        <div class="pane">
+          <div class="tabs"><span class="on">Xin nghỉ</span><span>Đổi / nhường ca</span><span>Đồng nghiệp hỏi tôi <b class="count">1</b></span></div>
+          <div class="note-info">ℹ️ <span>Hạn gửi cho Kỳ 01/2027: <b>10/12/2026</b>. Gửi sau hạn vẫn được nhận, có nhãn “Gửi muộn”.</span></div>
+          <div class="grid2"><div class="field"><span>Từ ngày</span><div class="input">01/01/2027</div></div><div class="field"><span>Đến ngày</span><div class="input">02/01/2027</div></div></div>
+          <label class="field"><span>Loại nghỉ</span><div class="input sel">P · Nghỉ phép</div></label>
+          <label class="field"><span>Lý do</span><div class="input ph" style="min-height:52px;align-items:flex-start">vd. Về quê</div></label>
+          <span class="btn pri block">Gửi yêu cầu nghỉ</span>
+          <h5>Đã gửi</h5>
+          <div class="req"><div class="top"><b>P · 01/12</b><span class="pill lock">Đã duyệt</span></div><span class="sub">Duyệt bởi Điều dưỡng trưởng (giả lập) 27/11</span></div>
+          <div class="req"><div class="top"><b>NB · 15/12</b><span class="pill wait">Chờ duyệt</span></div><div class="row between"><span class="sub">Gửi 27/11</span><span class="btn sm danger">Rút</span></div></div>
+        </div>
+      </div></div>
+    <div><div class="label">Điện thoại · tab Đổi / nhường ca</div>
+      <div class="app phone">
+        <div class="topbar"><span class="ham">☰</span><b>Yêu cầu của tôi</b><span></span></div>
+        <div class="pane">
+          <div class="tabs"><span>Xin nghỉ</span><span class="on">Đổi / nhường ca</span><span>Đồng nghiệp hỏi tôi <b class="count">1</b></span></div>
+          <label class="field"><span>Ca của tôi</span><div class="input sel"><span><span class="sh D">D</span> T6 04/12</span></div></label>
+          <label class="field"><span>Đồng nghiệp</span><div class="input sel">NV6 · cọc 4 · rảnh ngày 04/12</div></label>
+          <label class="field"><span>Ngày tôi nhận lại ca của NV6</span><div class="input sel ph">Để trống nếu nhường ca</div></label>
+          <label class="field"><span>Lý do</span><div class="input ph">vd. Đi khám bệnh</div></label>
+          <span class="btn pri block">Gửi cho NV6</span>
+          <h5>Đã gửi</h5>
+          <div class="req"><div class="top"><b>Nhường D 04/12 cho NV6</b><span class="pill info">Chờ đồng nghiệp đồng ý</span></div>
+            <div class="sub">Bước 1/2: chờ NV6 · Bước 2/2: người xếp lịch duyệt</div><div class="row"><span class="btn sm danger">Rút</span></div></div>
+          <div class="req"><div class="top"><b>Đổi N 18/11 ⇄ D 20/11 với NV1</b><span class="pill lock">Đã duyệt</span></div><div class="row"><span class="btn sm">⬇️ Tải phiếu đổi trực</span></div></div>
+        </div>
+      </div></div>
+    <div><div class="label">Điện thoại · tab Đồng nghiệp hỏi tôi</div>
+      <div class="app phone">
+        <div class="topbar"><span class="ham">☰</span><b>Yêu cầu của tôi</b><span></span></div>
+        <div class="pane">
+          <div class="tabs"><span>Xin nghỉ</span><span>Đổi / nhường ca</span><span class="on">Đồng nghiệp hỏi tôi <b class="count">1</b></span></div>
+          <div class="req">
+            <div class="top"><b>NV12 nhờ bạn nhận ca</b><span class="pill info">Chờ bạn trả lời</span></div>
+            <table class="t diff"><thead><tr><th>Ngày</th><th>Bạn trước</th><th>Bạn sau</th></tr></thead><tbody>
+              <tr><td>T6 11/12</td><td><span class="sh empty"></span></td><td><span class="sh D">D</span></td></tr></tbody></table>
+            <span class="sub">Lý do của NV12: “Con ốm.” · Sau khi bạn đồng ý, người xếp lịch duyệt lần cuối.</span>
+            <div class="note-warn">⚠️ <span>Nhận ca này, giờ kỳ này của bạn thành <b>216h</b> (mức trên).</span></div>
+            <div class="grid2"><span class="btn danger block">Từ chối</span><span class="btn pri block">Đồng ý</span></div>
+          </div>
+        </div>
+      </div></div>
+  </div>
+</section>
+
+<!-- ============ V3 LỊCH CẢ KHOA ============ -->
+<section id="lich-khoa">
+  <div class="sec-head"><div class="eyebrow">Nhân viên · V3</div><h2>3. Lịch cả khoa</h2>
+    <p class="lede">Bảng lịch đã chốt, chỉ xem. Dòng của tôi tô vàng. Kỳ Nháp không hiện cho nhân viên. Trên điện thoại bảng cuộn ngang trong khung riêng, cột Mã NV đứng yên, trang không cuộn ngang.</p></div>
+  <div class="pair">
+    <div><div class="label">Điện thoại · 375px</div>
+      <div class="app phone">
+        <div class="topbar"><span class="ham">☰</span><b>Lịch cả khoa</b><span></span></div>
+        <div class="pane">
+          <label class="field"><span>Kỳ</span><div class="input sel">Kỳ 12/2026 · Đã chốt 20/11</div></label>
+          <div class="scroll" style="border:1px solid var(--app-line);border-radius:8px"><table class="roster locked" id="roster-team-phone"></table></div>
+          <span class="sub">← Vuốt ngang để xem các ngày khác. Bảng mở sẵn ở tuần có hôm nay.</span>
+        </div>
+        <div class="bottomnav"><span><i>📅</i>Lịch</span><span><i>✉️</i>Yêu cầu<b class="count">1</b></span><span class="on"><i>👥</i>Cả khoa</span><span><i>⏱</i>Giờ</span></div>
+      </div></div>
+    <div class="notes" style="flex:1 1 300px"><b>Ghi chú</b><ul><li>Desktop dùng lại bảng của X2 ở chế độ chỉ xem: không có thanh nút, không có góc đỏ lỗi, có dòng tổng D/N/CN.</li><li>Dòng nhóm (tua 1–4, hành chính, ngoài khoa) có đường kẻ đậm phân cách.</li><li>Chưa có kỳ đã chốt: “Kỳ 01/2027 chưa chốt. Lịch sẽ hiện ở đây sau khi người xếp lịch chốt.”</li></ul></div>
+  </div>
+</section>
+
+<!-- ============ V4 GIỜ CỦA TÔI ============ -->
+<section id="gio-toi">
+  <div class="sec-head"><div class="eyebrow">Nhân viên · V4</div><h2>4. Giờ của tôi</h2></div>
+  <div class="pair">
+    <div><div class="label">Điện thoại · 375px</div>
+      <div class="app phone">
+        <div class="topbar"><span class="ham">☰</span><b>Giờ của tôi</b><span></span></div>
+        <div class="pane">
+          <div class="kpi"><small>Số dư giờ thừa hiện tại <span class="assume">giả định</span></small><b>+6h</b><em>Cuối Kỳ 11/2026. Dương: được nghỉ bù.</em></div>
+          <div id="ot-chart-phone"></div>
+          <table class="t"><thead><tr><th>Kỳ</th><th class="num">Giờ làm</th><th class="num">Thừa</th><th class="num">Số dư</th></tr></thead><tbody id="ot-me"></tbody></table>
+          <span class="sub">Giờ thừa tháng = giờ làm − 200h. Số dư cuối kỳ = số dư đầu kỳ + giờ thừa tháng.</span>
+        </div>
+        <div class="bottomnav"><span><i>📅</i>Lịch</span><span><i>✉️</i>Yêu cầu<b class="count">1</b></span><span><i>👥</i>Cả khoa</span><span class="on"><i>⏱</i>Giờ</span></div>
+      </div></div>
+  </div>
+</section>
+
+<!-- ============ QUẢN TRỊ ============ -->
+<section id="quan-tri">
+  <div class="sec-head"><div class="eyebrow">Quản trị · A1–A3</div><h2>Trang quản trị</h2>
+    <p class="lede">Một tài khoản admin. Ba mục trên thanh bên: Khoa, Tài khoản, Gán vai trò. Ví dụ dưới là trang Tài khoản ngay sau khi tạo tài khoản mới.</p></div>
+  <div class="scroll"><div class="app desk">
+    <div class="urlbar"><i></i><i></i><i></i><span>127.0.0.1:8501/quan-tri/tai-khoan</span></div>
+    <div class="shell">
+      <aside class="side" data-side="admin" data-on="1"></aside>
+      <div class="pane">
+        <h4>Tài khoản</h4>
+        <div class="confirm" style="border-color:#d89b00;background:#fffbea">
+          <h6 style="color:#7a5600">Mật khẩu của nv13.demo (chỉ hiện một lần)</h6>
+          <div class="row"><code style="font-family:var(--mono);font-size:15px;background:#fff;border:1px solid var(--app-line);padding:4px 10px;border-radius:6px">kT7m-29qa-Lf4x</code><span class="btn sm">Chép</span></div>
+          <span class="sub">Đưa mật khẩu này cho người dùng ngay. Đóng hộp này thì không xem lại được; nếu mất, bấm “Đặt lại mật khẩu”.</span>
+          <div class="row"><span class="btn sm pri">Đã đưa mật khẩu, đóng</span></div>
+        </div>
+        <div class="row"><div class="field" style="flex:1 1 200px"><span>Tên đăng nhập</span><div class="input ph">vd. nv13.demo</div></div><div class="field" style="flex:1 1 220px"><span>Tên hiển thị</span><div class="input ph">vd. Điều dưỡng NV13 (giả lập)</div></div><span class="btn pri" style="align-self:flex-end">Tạo tài khoản</span></div>
+        <table class="t"><thead><tr><th>Tên đăng nhập</th><th>Tên hiển thị</th><th>Khoa · vai trò</th><th>Trạng thái</th><th></th></tr></thead><tbody>
+          <tr><td>ddt.demo</td><td>Điều dưỡng trưởng (giả lập)</td><td>Khoa Sản · XEP_LICH</td><td><span class="pill lock">Đang bật</span></td><td><span class="btn sm">Đặt lại mật khẩu</span> <span class="btn sm">Tắt</span></td></tr>
+          <tr><td>nv3.demo</td><td>Điều dưỡng NV3 (giả lập)</td><td>Khoa Sản · XEM</td><td><span class="pill no">Bị khóa (sai 5 lần)</span></td><td><span class="btn sm">Mở khóa</span> <span class="btn sm">Đặt lại mật khẩu</span></td></tr>
+          <tr><td>out5.demo</td><td>Người ngoài khoa OUT5 (giả lập)</td><td>–</td><td><span class="pill draft">Đã tắt</span></td><td><span class="btn sm">Bật</span></td></tr>
+        </tbody></table>
+      </div>
+    </div>
+  </div></div>
+  <div class="cmp">
+    <div class="app" style="flex:1 1 360px;min-width:0"><div class="pane">
+      <h5>A1 · Khoa</h5>
+      <table class="t"><thead><tr><th>Khoa</th><th>Bộ quy tắc</th><th class="num">Người</th></tr></thead><tbody>
+        <tr><td>Khoa Sản</td><td>khoa_san_dieu_duong v2</td><td class="num">28</td></tr><tr><td>Khoa Nhi (giả lập)</td><td>khoa_san_dieu_duong v2</td><td class="num">0</td></tr></tbody></table>
+      <div class="row"><div class="field" style="flex:1 1 140px"><span>Tên khoa</span><div class="input ph">Tên khoa mới</div></div><div class="field" style="flex:1 1 140px"><span>Bộ quy tắc</span><div class="input sel">khoa_san_dieu_duong v2</div></div><span class="btn pri" style="align-self:flex-end">Thêm khoa</span></div>
+    </div></div>
+    <div class="app" style="flex:1 1 420px;min-width:0"><div class="pane">
+      <h5>A3 · Gán vai trò</h5>
+      <div class="grid4"><div class="field"><span>Tài khoản</span><div class="input sel">nv13.demo</div></div><div class="field"><span>Khoa</span><div class="input sel">Khoa Sản</div></div><div class="field"><span>Vai trò</span><div class="input sel">XEM</div></div><div class="field"><span>Mã NV trong lịch</span><div class="input sel">NV12</div></div></div>
+      <div class="row"><span class="btn pri">Gán</span><span class="sub">Mã NV chỉ chọn được từ danh sách trong lịch của khoa; mã đã gán cho người khác bị mờ.</span></div>
+      <table class="t"><thead><tr><th>Tài khoản</th><th>Khoa</th><th>Vai trò</th><th>Mã NV</th><th></th></tr></thead><tbody>
+        <tr><td>nv3.demo</td><td>Khoa Sản</td><td>XEM</td><td>NV3</td><td><span class="btn sm danger">Bỏ khỏi khoa</span></td></tr>
+        <tr><td>ddt.demo</td><td>Khoa Sản</td><td>XEP_LICH</td><td>LeadDD1</td><td><span class="btn sm danger">Bỏ khỏi khoa</span></td></tr></tbody></table>
+    </div></div>
+  </div>
+</section>
+
+<!-- ============ LỜI THÔNG BÁO ============ -->
+<section id="thong-bao">
+  <div class="sec-head"><div class="eyebrow">Nội dung</div><h2>Lời thông báo lỗi và trạng thái</h2>
+    <p class="lede">Mỗi câu: chuyện gì xảy ra, rồi việc cần làm. Không xin lỗi, không dùng từ kỹ thuật (không “lỗi 403”, “solver”, “timeout”).</p></div>
+  <div class="scroll"><table class="doc">
+    <thead><tr><th>Tình huống</th><th>Loại</th><th>Câu hiển thị</th></tr></thead>
+    <tbody>
+      <tr><td>Sai mật khẩu</td><td>Lỗi</td><td>Sai tên đăng nhập hoặc mật khẩu. Kiểm tra lại. Sai 5 lần, tài khoản bị khóa 15 phút.</td></tr>
+      <tr><td>Tài khoản bị khóa / tắt</td><td>Lỗi</td><td>Tài khoản đang bị khóa. Nhờ quản trị mở khóa.</td></tr>
+      <tr><td>Hết phiên</td><td>Lỗi</td><td>Phiên đăng nhập đã hết. Đăng nhập lại; các ô bạn vừa sửa vẫn còn trên màn hình.</td></tr>
+      <tr><td>Máy chủ từ chối quyền</td><td>Lỗi</td><td>Bạn không có quyền làm việc này ở Khoa Sản. Nếu cần, nhờ quản trị gán vai trò.</td></tr>
+      <tr><td>Chưa có vai trò ở khoa nào</td><td>Thông tin</td><td>Tài khoản chưa được gán vào khoa nào. Nhờ quản trị gán khoa và vai trò.</td></tr>
+      <tr><td>Lưu nháp xong</td><td>Thành công</td><td>Đã lưu nháp 3 ô. Lịch chưa chốt, nhân viên chưa thấy thay đổi.</td></tr>
+      <tr><td>Rời trang khi chưa lưu</td><td>Hỏi</td><td>Bạn có 3 ô chưa lưu. Lưu nháp trước khi rời trang? [Lưu nháp] [Bỏ thay đổi]</td></tr>
+      <tr><td>Máy xếp đang chạy</td><td>Trạng thái</td><td>Đang xếp lịch… thường mất dưới 1 phút. Không cần bấm lại.</td></tr>
+      <tr><td>Máy xếp không tìm được lịch đạt hết quy tắc</td><td>Cảnh báo</td><td>Không xếp được lịch đạt hết quy tắc bắt buộc: ngày 06/12 thiếu 1 người ca D. Bớt yêu cầu nghỉ ngày đó hoặc điền tay ô này rồi xếp lại.</td></tr>
+      <tr><td>Gõ mã sai</td><td>Lỗi tại ô</td><td>Mã “X” không có. Dùng D, N, AD, CN, P, NB, 1/2, 16, M, L, B, KH, TL, O hoặc để trống.</td></tr>
+      <tr><td>Sửa ngày đã qua</td><td>Lỗi tại ô</td><td>Ngày 27/11 đã qua, không sửa được.</td></tr>
+      <tr><td>Chốt xong</td><td>Thành công</td><td>Đã chốt Kỳ 12/2026. Nhân viên đã thấy lịch.</td></tr>
+      <tr><td>Áp dụng điều chỉnh sau chốt</td><td>Thành công</td><td>Đã áp dụng 4 ô. Đã báo cho NV3, NV9 trong ứng dụng.</td></tr>
+      <tr><td>Người khác vừa sửa cùng kỳ</td><td>Cảnh báo</td><td>Kỳ này vừa được Trưởng khoa (giả lập) sửa lúc 10:40. Tải lại để xem bản mới; ô bạn đang sửa sẽ được giữ để so sánh. <span class="assume">câu hỏi 5</span></td></tr>
+      <tr><td>Gửi yêu cầu nghỉ xong</td><td>Thành công</td><td>Đã gửi yêu cầu nghỉ 01/01–02/01. Bạn sẽ nhận thông báo khi được duyệt.</td></tr>
+      <tr><td>Gửi sau hạn</td><td>Thông tin</td><td>Đã quá hạn 10/12. Yêu cầu vẫn được gửi, kèm nhãn “Gửi muộn”.</td></tr>
+      <tr><td>Xin nghỉ ngày đã có nghỉ</td><td>Lỗi</td><td>Ngày 01/12 bạn đã có P. Chọn ngày khác.</td></tr>
+      <tr><td>Đồng nghiệp từ chối</td><td>Thông báo</td><td>NV6 không nhận ca D 04/12. Chọn đồng nghiệp khác hoặc rút yêu cầu.</td></tr>
+      <tr><td>File quá 5 MB</td><td>Lỗi</td><td>File lớn hơn 5 MB. Xóa các sheet không cần rồi tải lại.</td></tr>
+      <tr><td>File sai mẫu</td><td>Lỗi</td><td>File không đúng mẫu: không thấy dòng ngày ở dòng 6. Dùng nút “Tải file mẫu giả lập” để lấy mẫu đúng.</td></tr>
+      <tr><td>Không còn kỳ đã chốt</td><td>Trống</td><td>Kỳ 01/2027 chưa chốt. Lịch sẽ hiện ở đây sau khi người xếp lịch chốt.</td></tr>
+      <tr><td>Không có yêu cầu chờ duyệt</td><td>Trống</td><td>Không có yêu cầu nào đang chờ. Yêu cầu mới sẽ hiện ở đây và có số đỏ trên menu.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- ============ CÂU HỎI ============ -->
+<section id="cau-hoi">
+  <div class="sec-head"><div class="eyebrow">Cần khoa / nhóm trả lời</div><h2>Câu hỏi cần làm rõ</h2>
+    <p class="lede">Các điểm dưới đây chưa rõ trong yêu cầu. Wireframe đang dùng giả định ghi trong ngoặc; trả lời xong thì cập nhật và bỏ nhãn giả định tương ứng.</p></div>
+  <ol class="qs">
+    <li>Màu cho các mã <b>1/2</b>, <b>16</b> và nhóm <b>M, L, B, KH, TL, O</b>? (đang dùng cam nhạt, cam, xám) <span class="where">· Ô lịch</span></li>
+    <li>Mã màu chính xác của cột Chủ nhật “xanh lá” và cột ngày lễ “tím hồng”? Danh sách ngày lễ do ai nhập, mỗi năm một lần? (đang dùng #E2EFDA, #F2CFE6; chưa có màn hình nhập ngày lễ) <span class="where">· X2, V3</span></li>
+    <li>Ngày nghỉ (không có ca) hiển thị ô trống hay mã riêng? <b>O</b> có nghĩa là “nghỉ thường” không? (đang để ô trống) <span class="where">· mọi bảng</span></li>
+    <li>“Ngày nghỉ còn lại” trên thẻ của nhân viên đếm gì: số ngày không có ca trong kỳ, hay số ngày phép năm còn lại? (đang đếm ngày không có ca từ hôm nay đến hết kỳ) <span class="where">· V1</span></li>
+    <li>Hai người xếp lịch (Trưởng khoa và Điều dưỡng trưởng) có thể sửa cùng một kỳ cùng lúc không? Nếu có, ai thắng? (đang cảnh báo và giữ bản của người lưu trước) <span class="where">· X2</span></li>
+    <li>Duyệt nghỉ có cần chọn luôn người thay trong cùng bước không, hay luôn chuyển sang tab “Nghỉ đã duyệt chưa điền”? (đang chuyển sang tab) <span class="where">· X4, X3b</span></li>
+    <li>Yêu cầu nghỉ cho kỳ đang Nháp (chưa chốt): khi duyệt thì máy tự điền mã nghỉ vào bảng nháp? (đang tự điền, ô có viền đứt chờ lưu) <span class="where">· X4, X2</span></li>
+    <li>12 ngày phép năm tính theo năm dương lịch hay năm làm việc? Có cộng phép tồn năm trước? <span class="where">· X4</span></li>
+    <li>Được phép có hai kỳ trùng ngày không (vd. tạo lại kỳ từ file)? Có cần nút xóa kỳ Nháp? (yêu cầu chưa có nút xóa, wireframe không thêm) <span class="where">· X1, X6</span></li>
+    <li>Mẫu “phiếu đổi trực”: file Excel, PDF hay Word, và gồm những ô nào, ai ký? <span class="where">· X3a, V2</span></li>
+    <li>Định mức giờ để tính giờ thừa là 200h/kỳ cố định hay theo số ngày làm việc của kỳ (48h/tuần)? Kỳ có nghỉ phép thì trừ định mức thế nào? <span class="where">· X5, V4</span></li>
+    <li>Nhân viên có được xem <b>Lịch cả khoa</b> của kỳ đã chốt trước đó, hay chỉ kỳ hiện tại? (đang cho chọn mọi kỳ đã chốt) <span class="where">· V3</span></li>
+    <li>“Cùng tua” gồm những ai: chỉ người cùng ca D/N ngày đó, hay cả người làm AD và CN? (đang chỉ cùng ca) <span class="where">· V1</span></li>
+    <li>Thông báo trong ứng dụng có cần cho người xếp lịch không (vd. có yêu cầu mới)? Yêu cầu chỉ nói người bị đổi ca. (đang chỉ dùng số đỏ trên menu, không có hộp 🔔 cho người xếp lịch) <span class="where">· khung trang</span></li>
+    <li>Thời gian hết phiên bao lâu (đang giả định 8 giờ), và có cảnh báo trước khi hết? <span class="where">· thanh bên</span></li>
+    <li>Người ngoài khoa (OUT1–5) và khối hành chính (HC1–7) có tài khoản XEM không? <span class="where">· A2, A3</span></li>
+    <li>Khi một người bị bỏ khỏi khoa, các yêu cầu đang chờ của họ xử lý thế nào? <span class="where">· A3</span></li>
+  </ol>
+</section>
+</main>
+</div>
+
+<script>
+(function(){
+  const pad = n => String(n).padStart(2,'0');
+  const WD = ['CN','T2','T3','T4','T5','T6','T7'];
+  const HOURS = {D:12,N:12,AD:8,P:8,NB:8,'1/2':4,'16':16};
+  const BASE = new Date(2026,10,26);
+  const dayIdx = d => Math.round((d - BASE)/864e5);
+  const HOL = new Set(['2027-01-01']);
+  const key = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+  const TODAY = new Date(2026,10,28);
+  const cls = c => ({'1/2':'h','16':'16'}[c] || c);
+
+  // Nhân sự giả lập
+  const staff = [];
+  for (let t=0;t<4;t++){
+    staff.push({id:'LeadDD'+(t+1),kind:'in',tua:t,coc:1,pos:0,grp:t});
+    for (let k=1;k<=3;k++) staff.push({id:'NV'+(t*3+k),kind:'in',tua:t,coc:k+1,pos:k,grp:t});
+  }
+  for (let i=1;i<=7;i++) staff.push({id:'HC'+i,kind:'hc',grp:4,idx:i});
+  for (let i=1;i<=5;i++) staff.push({id:'OUT'+i,kind:'out',grp:5,idx:i});
+
+  const overrides = {
+    'NV3|2026-12-01':'P',
+    'NV5|2026-12-27':'D',
+    'NV8|2027-01-05':'P','NV8|2027-01-06':'P',
+    'HC3|2027-01-08':'P','OUT4|2027-01-12':'1/2','OUT5|2027-01-14':'16','HC2|2027-01-20':'NB'
+  };
+  const editedAfterLock = new Set(['NV3|2026-12-01']);
+  const dirty = new Set(['NV8|2027-01-05','NV8|2027-01-06','HC3|2027-01-08']);
+  const errCell = 'NV5|2026-12-27';
+
+  function code(s, d){
+    const k = s.id+'|'+key(d);
+    if (k in overrides) return overrides[k];
+    const i = dayIdx(d), wd = d.getDay(), offDay = wd===0 || HOL.has(key(d));
+    if (s.kind==='in'){
+      const m = ((i - s.tua) % 4 + 4) % 4;
+      if (m===0) return 'D';
+      if (m===1) return 'N';
+      if (m===3){
+        if (offDay) return (Math.floor(i/4)%4)===s.pos ? 'AD' : '';
+        if ((Math.floor(i/4)+s.pos)%3===0) return 'AD';
+      }
+      return '';
+    }
+    if (s.kind==='hc') return offDay ? '' : 'AD';
+    if (s.kind==='out'){
+      if (s.idx<=3){ if (i%3===s.idx-1) return 'CN'; return (offDay||wd===6) ? '' : 'AD'; }
+      return '';
+    }
+    return '';
+  }
+  const days = (start,n) => Array.from({length:n},(_,j)=>new Date(start.getFullYear(),start.getMonth(),start.getDate()+j));
+
+  function roster(el, start, n, opt){
+    opt = opt||{};
+    const ds = days(start,n);
+    const colCls = d => d.getDay()===0 ? 'sun' : (HOL.has(key(d)) ? 'hol' : '');
+    let h = '<thead><tr><th class="name">Mã NV</th>' + ds.map(d=>`<th class="${colCls(d)}">${pad(d.getDate())}<br>${WD[d.getDay()]}</th>`).join('') + (opt.totals?'<th>Tổng giờ</th>':'') + '</tr></thead><tbody>';
+    let prevGrp = -1; const totals=[];
+    const rows = opt.only ? staff.filter(s=>opt.only.includes(s.id)) : staff;
+    rows.forEach(s=>{
+      let sum=0;
+      const cells = ds.map(d=>{
+        const c = code(s,d), k = s.id+'|'+key(d);
+        sum += HOURS[c]||0;
+        const cl = [c?('c-'+cls(c)):colCls(d)];
+        if (opt.draft && k===errCell) cl.push('err');
+        if (opt.draft && dirty.has(k)) cl.push('dirty');
+        if (opt.draft && k==='NV8|2027-01-06') cl.push('selc','handle');
+        if (opt.draft && k==='NV8|2027-01-05') cl.push('selc');
+        if (!opt.draft && editedAfterLock.has(k)) cl.push('edited');
+        return `<td class="${cl.join(' ')}">${c}</td>`;
+      }).join('');
+      totals.push({id:s.id,sum,kind:s.kind});
+      const bad = s.kind==='in' && (sum<200||sum>216);
+      const tag = s.kind==='in' ? `<small>c${s.coc}</small>` : '';
+      h += `<tr class="${s.grp!==prevGrp && prevGrp!==-1?'grp':''} ${opt.me===s.id?'me':''}"><th class="name">${s.id}${tag}</th>${cells}${opt.totals?`<td class="tot ${bad?'bad':''}">${sum}h</td>`:''}</tr>`;
+      prevGrp = s.grp;
+    });
+    h += '</tbody>';
+    if (opt.foot){
+      const cnt = c => ds.map(d=>staff.filter(s=>code(s,d)===c).length);
+      const need = {D:4,N:4,CN:1};
+      h += '<tfoot>' + ['D','N','CN'].map(c=>`<tr><th class="name">Tổng ${c}</th>${cnt(c).map(v=>`<td class="${v<need[c]?'low':''}">${v}</td>`).join('')}${opt.totals?'<td></td>':''}</tr>`).join('') + '</tfoot>';
+    }
+    el.innerHTML = h;
+    return totals;
+  }
+
+  // X2: kỳ nháp 01/2027
+  const t = roster(document.getElementById('roster-draft'), new Date(2026,11,26), 31, {draft:true,totals:true,foot:true});
+  const inp = t.filter(x=>x.kind==='in').map(x=>x.sum);
+  const mn=Math.min(...inp), mx=Math.max(...inp);
+  document.getElementById('hrs-range').textContent = mn+' – '+mx+'h';
+  const out = t.filter(x=>x.kind==='in'&&(x.sum<200||x.sum>216));
+  document.getElementById('hrs-note').textContent = out.length ? out.length+' người ngoài khoảng' : 'Tất cả trong khoảng';
+  document.getElementById('warn-hours').textContent = out.length ? out.map(x=>x.id+' '+x.sum+'h').join(', ')+'. Thêm hoặc bớt ca AD.' : 'Không có.';
+
+  // V3: lịch cả khoa trên điện thoại (kỳ đã chốt, một phần)
+  roster(document.getElementById('roster-team-phone'), new Date(2026,10,26), 30, {me:'NV3',only:['LeadDD1','NV1','NV2','NV3','LeadDD2','NV4','NV5','NV6','LeadDD3','NV7','NV8','NV9']});
+
+  // Bảng kiểm tra quy tắc
+  const rules = [
+    ['Đủ 4 người ca D mỗi ngày',true,''],['Đủ 4 người ca N mỗi ngày',true,''],['Mỗi ca D/N có 1 Lead (hoặc NV10 thay)',true,''],
+    ['Mỗi ngày có 1 người CN',true,''],['Sau ca N, hôm sau nghỉ ban ngày',false,'NV5: N 26/12 rồi D 27/12. Đổi D 27/12 cho người khác.'],
+    ['Chủ nhật, ngày lễ có ≥1 điều dưỡng nội trú làm AD',true,''],['Thay người theo cọc',true,''],['Tôn trọng ngày nghỉ đã duyệt',true,''],
+    ['Giữ nguyên ô điền sẵn',true,''],['Hành chính nghỉ thì nội trú bù AD',true,'<span class="assume">khoa chưa xác nhận</span>']
+  ];
+  document.getElementById('rules-tbody').innerHTML = rules.map(r=>`<tr><td>${r[0]}</td><td>${r[1]?'<span class="pill lock">Đạt</span>':'<span class="pill no">1 ô lỗi</span>'}</td><td style="white-space:normal">${r[2]}</td></tr>`).join('');
+
+  // Chú giải mã ca
+  const legend = [['D','Ca ngày 7h30–19h30 · 12h'],['N','Ca đêm 19h30–7h30 · 12h'],['AD','Hành chính 8h–17h · 8h'],['CN','Trực gọi tại nhà · 0h'],['P','Nghỉ phép · 8h'],['NB','Nghỉ bù giờ thừa · 8h'],['1/2','Nửa ngày · 4h'],['16','Ca 16h'],['M','Nghỉ khác · 0h (M, L, B, KH, TL, O)']];
+  const chip = c => `<span class="sh ${cls(c)}">${c}</span>`;
+  document.getElementById('legend-full').innerHTML = legend.map(([c,l])=>`<span>${chip(c)}${l}${(c==='1/2'||c==='16'||c==='M')?' <span class="assume">màu giả định</span>':''}</span>`).join('');
+  document.getElementById('legend-dark').innerHTML = legend.map(([c])=>chip(c)).join('');
+  document.getElementById('legend-x2').innerHTML = legend.slice(0,8).map(([c,l])=>`<span>${chip(c)}${l.split(' · ')[0]}</span>`).join('') + '<span>Ô trống = nghỉ</span>';
+
+  // V1: lịch tháng NV3
+  const me = staff.find(s=>s.id==='NV3');
+  const pds = days(new Date(2026,10,26),30);
+  let cal = ['T2','T3','T4','T5','T6','T7','CN'].map(w=>`<div class="wd">${w}</div>`).join('');
+  const lead = (pds[0].getDay()+6)%7;
+  for (let i=0;i<lead;i++) cal += '<div class="d blank"></div>';
+  let myHours = 0;
+  pds.forEach(d=>{
+    const c = code(me,d); myHours += HOURS[c]||0;
+    const cl = ['d']; if (c) cl.push('c-'+cls(c));
+    if (d<TODAY) cl.push('past'); if (key(d)===key(TODAY)) cl.push('today'); if (key(d)==='2026-12-01') cl.push('pick');
+    const pen = editedAfterLock.has('NV3|'+key(d)) ? '<span class="pen">✎</span>' : '';
+    cal += `<div class="${cl.join(' ')}"><small>${pad(d.getDate())}/${pad(d.getMonth()+1)}</small>${pen}<b>${c||'&nbsp;'}</b></div>`;
+  });
+  document.getElementById('cal-phone').innerHTML = cal;
+  document.getElementById('my-hours').textContent = myHours+'h';
+  const SH = c => `<span class="sh ${cls(c)}" style="font-size:14px">${c}</span>`;
+  const tc = code(me,TODAY);
+  document.getElementById('k-today').innerHTML = tc ? SH(tc) : 'Nghỉ';
+  document.getElementById('k-today-s').textContent = tc ? (({D:'7h30 – 19h30',N:'19h30 – 7h30',AD:'8h – 17h'})[tc]||'')+' · '+(HOURS[tc]||0)+'h' : 'Không có ca';
+  const nx = pds.find(d=>d>TODAY && ['D','N','AD','CN','1/2','16'].includes(code(me,d)));
+  document.getElementById('k-next').innerHTML = SH(code(me,nx));
+  document.getElementById('k-next-s').textContent = WD[nx.getDay()]+' '+pad(nx.getDate())+'/'+pad(nx.getMonth()+1)+' · '+({D:'7h30',N:'19h30',AD:'8h'})[code(me,nx)];
+  document.getElementById('k-off').textContent = pds.filter(d=>d>=TODAY && !['D','N','AD','CN','1/2','16'].includes(code(me,d))).length;
+
+  // Các ca sắp tới (14 ngày)
+  const TIMES = {D:'7h30–19h30',N:'19h30–7h30',AD:'8h–17h',P:'Nghỉ',CN:'Gọi tại nhà'};
+  const up = days(TODAY,14).map(d=>({d,c:code(me,d)})).filter(x=>x.c);
+  const mates = (d,c) => staff.filter(s=>s.id!=='NV3' && code(s,d)===c && (c==='D'||c==='N')).map(s=>s.id).join(', ') || '–';
+  document.getElementById('upcoming-phone').innerHTML = up.map(x=>`<div><span><b>${WD[x.d.getDay()]} ${pad(x.d.getDate())}/${pad(x.d.getMonth()+1)}</b></span>${chip(x.c)}<span>${TIMES[x.c]||''}<small>${x.c==='D'||x.c==='N'?'Cùng: '+mates(x.d,x.c):''}${editedAfterLock.has('NV3|'+key(x.d))?' · ✎ đã điều chỉnh':''}</small></span></div>`).join('');
+  document.getElementById('upcoming-desk').innerHTML = up.map(x=>`<tr><td>${WD[x.d.getDay()]} ${pad(x.d.getDate())}/${pad(x.d.getMonth()+1)}</td><td>${chip(x.c)}</td><td>${TIMES[x.c]||''}</td><td>${mates(x.d,x.c)}</td><td>${editedAfterLock.has('NV3|'+key(x.d))?'✎ N → P (27/11)':''}</td></tr>`).join('');
+
+  // Giờ thừa
+  const periods = ['08/2026','09/2026','10/2026','11/2026','12/2026'];
+  const ot = {NV1:[4,-2,6,10,14],NV3:[2,8,4,6,10],NV5:[-4,-8,-2,0,6],NV8:[12,16,22,18,24],LeadDD2:[0,4,2,-2,2]};
+  const OTC = {NV1:'#0f6e66',NV3:'#c2410c',NV5:'#6d28d9',NV8:'#1d4ed8',LeadDD2:'#a16207'};
+  const picked = ['NV1','NV3','NV8'];
+  document.getElementById('ot-table').innerHTML = '<thead><tr><th></th><th>Mã NV</th>'+periods.map((p,i)=>`<th class="num">${p}${i===4?' (dự kiến)':''}</th>`).join('')+'</tr></thead><tbody>'+
+    Object.entries(ot).map(([id,v])=>`<tr><td><span class="check"><i class="${picked.includes(id)?'on':''}"></i></span></td><td>${id}</td>${v.map(x=>`<td class="num" style="color:${x<0?'var(--err)':'inherit'}">${x>0?'+':''}${x}h</td>`).join('')}</tr>`).join('')+'</tbody>';
+  function chart(series, w, hgt){
+    const all = series.flatMap(s=>s.v), lo=Math.min(-10,...all), hi=Math.max(25,...all);
+    const L=34,R=10,T=10,B=24, X=i=>L+i*(w-L-R)/(periods.length-1), Y=v=>T+(hi-v)*(hgt-T-B)/(hi-lo);
+    let s = `<svg class="chart" viewBox="0 0 ${w} ${hgt}" width="100%" role="img" aria-label="Biểu đồ số dư giờ thừa">`;
+    for (let v=Math.ceil(lo/10)*10; v<=hi; v+=10) s+=`<line x1="${L}" x2="${w-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v===0?'#9aa4ab':'#e6eaed'}" stroke-width="1"/><text x="${L-6}" y="${Y(v)+3.5}" text-anchor="end">${v>0?'+':''}${v}h</text>`;
+    periods.forEach((p,i)=>s+=`<text x="${X(i)}" y="${hgt-6}" text-anchor="middle">${p.slice(0,2)}/${p.slice(5)}</text>`);
+    series.forEach(se=>{
+      s+=`<polyline fill="none" stroke="${se.c}" stroke-width="2" points="${se.v.map((v,i)=>X(i)+','+Y(v)).join(' ')}"/>`;
+      se.v.forEach((v,i)=>s+=`<circle cx="${X(i)}" cy="${Y(v)}" r="${i===se.v.length-1?3.5:2.2}" fill="${se.c}"/>`);
+    });
+    return s+'</svg>';
+  }
+  document.getElementById('ot-chart').innerHTML = chart(picked.map(id=>({v:ot[id],c:OTC[id]})),360,190);
+  document.getElementById('ot-legend').innerHTML = picked.map(id=>`<span><i style="width:12px;height:3px;background:${OTC[id]};display:inline-block"></i>${id}</span>`).join('') + '<span>Tick ở bảng để thêm người vào biểu đồ.</span>';
+  document.getElementById('ot-chart-phone').innerHTML = chart([{v:ot.NV3,c:OTC.NV3}],340,170);
+  const worked = [202,206,196,202,204];
+  document.getElementById('ot-me').innerHTML = periods.map((p,i)=>`<tr><td>${p}${i===4?' *':''}</td><td class="num">${worked[i]}h</td><td class="num">${worked[i]-200>0?'+':''}${worked[i]-200}h</td><td class="num">${ot.NV3[i]>0?'+':''}${ot.NV3[i]}h</td></tr>`).join('');
+
+  // Thanh bên desktop
+  const MENUS = {
+    xep:{who:'Điều dưỡng trưởng (giả lập)',role:'Khoa Sản · XEP_LICH · Mã NV: LeadDD1',items:[['Các kỳ lịch'],['Xếp / sửa lịch'],['Điều chỉnh sau chốt',3],['Yêu cầu nghỉ chờ duyệt',3],['Giờ thừa'],['Nhập / xuất Excel']]},
+    admin:{who:'Quản trị (giả lập)',role:'Quản trị hệ thống',items:[['Khoa'],['Tài khoản'],['Gán vai trò']]}
+  };
+  document.querySelectorAll('aside.side').forEach(a=>{
+    const m = MENUS[a.dataset.side], on = +a.dataset.on;
+    a.innerHTML = `<div class="who"><b>${m.who}</b><small>${m.role}</small></div><div class="menu">${m.items.map((it,i)=>`<a class="${i===on?'on':''}">${it[0]}${it[1]?`<span class="count">${it[1]}</span>`:''}</a>`).join('')}</div><div class="foot"><span>Phiên hết hạn lúc 16:45</span><div class="row">${a.dataset.side==='xep'?'<span class="btn sm">Đổi khoa</span>':''}<span class="btn sm">Đăng xuất</span></div></div>`;
+  });
+})();
+</script>
