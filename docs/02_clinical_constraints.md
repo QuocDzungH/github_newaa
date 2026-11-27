@@ -1,9 +1,9 @@
 # ĐIỀU KIỆN XẾP LỊCH TRỰC
 
-- **Cập nhật:** 27/11/2026 (thêm K5, K6, K8–K12 dạng tùy chọn có nhãn giả định; trước đó 22/11/2026)
+- **Cập nhật:** 27/11/2026 (thêm B12: tối thiểu 44 giờ mỗi tuần, đã chốt; thêm K5, K6, K8–K12 dạng tùy chọn có nhãn giả định; trước đó 22/11/2026)
 - **Vai trò:** đây là file **duy nhất** mô tả các điều kiện xếp lịch trực bằng chữ. README và các tài liệu khác chỉ trỏ về đây.
 - **Nguồn tham số:** [`rulesets/khoa_san_dieu_duong.json`](../rulesets/khoa_san_dieu_duong.json) (version 2). Mọi con số dưới đây lấy từ file này. Sửa JSON thì sửa file này trong cùng commit. Người xếp lịch còn chỉnh một số điều kiện trên màn hình **Điều kiện xếp lịch** (lưu trong CSDL, đè lên JSON cho riêng khoa đó, không sửa file).
-- **Code dùng các điều kiện:** bộ xếp lịch [`roster_core/constraints.py`](../roster_core/constraints.py) (quy tắc bắt buộc) và [`roster_core/objective.py`](../roster_core/objective.py) (quy tắc nên có); bộ kiểm tra độc lập [`roster_core/validator.py`](../roster_core/validator.py) (mã V1–V11, cảnh báo W1, W2, W5, W6). Khi đếm "đạt x/y quy tắc bắt buộc", máy chỉ đếm quy tắc khoa đang bật (`active_rules`); quy tắc tắt hiện "Không áp dụng".
+- **Code dùng các điều kiện:** bộ xếp lịch [`roster_core/constraints.py`](../roster_core/constraints.py) (quy tắc bắt buộc) và [`roster_core/objective.py`](../roster_core/objective.py) (quy tắc nên có); bộ kiểm tra độc lập [`roster_core/validator.py`](../roster_core/validator.py) (mã V1–V12, cảnh báo W1, W2, W5, W6). Khi đếm "đạt x/y quy tắc bắt buộc", máy chỉ đếm quy tắc khoa đang bật (`active_rules`); quy tắc tắt hiện "Không áp dụng".
 
 ### Ký hiệu trạng thái
 
@@ -49,7 +49,7 @@ Kỳ lịch theo file mẫu của khoa: từ ngày 26 tháng này đến ngày 2
 | `P` | Nghỉ phép, nghỉ bù (vẫn hưởng lương) | 8 | Không, người dùng điền | 📄 |
 | `M`, `L`, `B`, `KH`, `TL`, `O` | Các mã nghỉ khác | 0 | Không, người dùng điền | ⚠️ chưa rõ nghĩa và số giờ |
 
-**Giờ tháng của điều dưỡng nội trú** 🏥: **200–216 giờ/tháng**, tối thiểu 200 giờ, tối đa 216 giờ. Giới hạn giờ mỗi tuần khác nhau tùy khoa, tùy lịch bác sĩ hay điều dưỡng; Khoa Sản chưa có giới hạn tuần cho điều dưỡng. Tháng có 5 Chủ nhật thì "căn chỉnh cho phù hợp": chưa rõ cách (⛔ K5).
+**Giờ tháng của điều dưỡng nội trú** 🏥: **200–216 giờ/tháng**, tối thiểu 200 giờ, tối đa 216 giờ. **Giờ mỗi tuần:** mỗi người nội trú tối thiểu **44 giờ** trong mỗi tuần trọn Thứ 2 – Chủ nhật của kỳ, là quy tắc bắt buộc (B12, đã chốt 27/11/2026). Chưa có giới hạn tối đa mỗi tuần. Tháng có 5 Chủ nhật thì "căn chỉnh cho phù hợp": chưa rõ cách (⛔ K5).
 
 **Ca CN bị gọi vào** 🏥: khi đông khách, người trực CN bị gọi vào làm thì ô đổi thành `N`, tính giờ như ca N (12 giờ), tô màu BLUE. Người dùng sửa được ô CN thành N trên bảng; ⛔ chưa tô màu riêng, chưa đếm số lần (K8).
 
@@ -100,6 +100,7 @@ Lịch vi phạm một quy tắc trong bảng này bị coi là **không hợp l
 | B9 | Người hành chính (HCT, HC) nghỉ vào ngày làm việc nào thì khối nội trú có ít nhất bấy nhiêu người làm AD ngày đó | `hard_rules.hc_leave_cover` | V9 | ⚠️ (nhóm yêu cầu 19/11) |
 | B10 | **Thay người theo cọc** trong tua D/N (bảng dưới). Ngày sự kiện: 4 người ngồi 4 chỗ cọc, người bổ sung không ngồi chỗ nào nhưng vẫn theo quy tắc không thay dây chuyền | `hard_rules.tier_substitution`, `tiers.reserve_slots` | V10 | 🏥 |
 | B11 | **Giờ tối thiểu mỗi kỳ là bắt buộc** (mặc định **tắt**): mỗi điều dưỡng nội trú đạt `min_hours` (200 giờ). Khi tắt chỉ là cảnh báo W1 | `hard_rules.min_hours_hard` = false | V11 | 🏥 K5, ⚠️ (tắt cho đến khi khoa xác nhận cách căn chỉnh tháng 5 Chủ nhật) |
+| B12 | **Tối thiểu 44 giờ mỗi tuần** (mặc định **bật**, mọi khoa, mọi lịch): mỗi người nội trú đạt `min_hours_per_week` = **44 giờ** trong mỗi tuần trọn Thứ 2 – Chủ nhật nằm hẳn trong kỳ (tuần lẻ đầu, cuối kỳ không xét). Giờ tính theo mục 2, gồm giờ nghỉ `P`, `NB`. Không xếp được thì máy chỉ đúng người và tuần thiếu giờ. Khoa đổi con số hoặc tắt ở "Điều kiện xếp lịch"; khi tắt, dưới mức chỉ là cảnh báo W6 | `hard_rules.min_week_hours_hard` = true, `hours_target.min_hours_per_week` = 44 | V12 | Con số 44 giờ **đã chốt** (27/11/2026). ⚠️ Tuần có ngày nghỉ không tính giờ (`M`, `L`, `B`, `KH`, `TL`, `O`) hoặc ngày lễ: **chưa có ngoại lệ** (mục 9) |
 
 **B10, thay người theo cọc.** Mỗi tua D/N có 4 chỗ, mỗi chỗ ứng với một cọc. Ai trong tua nghỉ thì người khác vào thay đúng chỗ của người đó:
 
@@ -151,6 +152,7 @@ Bộ xếp lịch cộng các mức phạt dưới đây và tìm lịch có t�
 | Chia đều số Chủ nhật đi làm | `sunday_spread` = 10 | – | 📋 R9 |
 | Người CN ưu tiên là người vừa trực N đêm trước | `cn_not_after_night` = 3 | – | 📄 |
 | Tổng giờ gần định mức: phạt 1 điểm mỗi giờ lệch, thêm 1 điểm mỗi giờ ra ngoài **200–216 giờ**. Khi khoa bật "ưu tiên nghỉ bù" (`ot_ledger.solver_uses_balance`), người còn giờ thừa có mục tiêu thấp hơn định mức (tối đa `max_payback_hours` = 16, không dưới 200) | `hours_deviation_per_hour` = 1, `hours_target.min_hours`/`max_hours` | W1 (ngoài 200–216h; khi bật B11 thì dưới 200h là lỗi V11) | 🏥 (K5: xem B11) |
+| Giờ mỗi tuần trọn trong khoảng khoa đặt (`min_hours_per_week`–`max_hours_per_week`). Phần tối thiểu 44 giờ là bắt buộc (B12); phần tối đa chỉ là quy tắc nên có, đang để trống | `weekly_hours_out` = 5 (mỗi giờ ra ngoài khoảng) | W6 (vượt tối đa; dưới tối thiểu khi tắt B12) | Đã chốt 27/11/2026 (44 giờ) |
 
 **Đã bỏ (khoa góp ý 18/11):** nhịp D rồi N (W3) và "không trực D/N ngày nghỉ thứ 2 sau ca N" (W4) chỉ là mong muốn, không cảnh báo và không phạt nữa. Phần bắt buộc còn lại là B5 (sau N nghỉ hoặc CN).
 
@@ -195,7 +197,7 @@ Bộ xếp lịch cộng các mức phạt dưới đây và tìm lịch có t�
 
 | Mã | Điều kiện | Trạng thái | Với điều dưỡng nội trú Khoa Sản |
 | :-- | :-- | :-- | :-- |
-| R1 | Tối đa 44 giờ hành chính/tuần, chưa tính giờ trực | ✅ | Không dùng dạng trần tuần. "44h/48h" là loại hợp đồng, quy ra định mức tháng 192h/208h (mục 2) |
+| R1 | Tối đa 44 giờ hành chính/tuần, chưa tính giờ trực | ✅ | Không dùng dạng trần tuần. "44h/48h" là loại hợp đồng, quy ra định mức tháng 192h/208h (mục 2). Từ 27/11/2026 có **sàn** 44 giờ mỗi tuần trọn, tính cả giờ trực (B12) |
 | R2 | Không trực hai cuối tuần liên tiếp | ✅ | **Không áp dụng**: lịch thật của khoa có điều dưỡng làm các Chủ nhật liên tiếp. Có thể chỉ áp dụng cho bác sĩ (cần hỏi) |
 | R3 | Độ dài ca linh động 8/12/14/16/24 giờ tùy khoa | ✅ | Khoa Sản dùng 8, 4, 12, 16 giờ (mục 2). Góp ý 18/11 🏥: 8/12/24, ca 16 h và 4 h tùy khoa. Cấu hình trong JSON |
 | R4 | Không xếp trùng lịch công tác | ✅ | ⛔ Chưa có dữ liệu lịch công tác |
@@ -228,5 +230,6 @@ Bộ xếp lịch cộng các mức phạt dưới đây và tìm lịch có t�
 11. **Màu ô:** file mẫu dùng màu cam cho ô của Lead; file Excel kết quả đang tô cam cho NV đứng thay Lead. Cần thống nhất.
 12. **JSON và code chưa khớp hẳn:** `hard_rules.respect_leave` và `hours_target.contract_hours_per_week` không được code nào đọc. (Đã sửa 27/11: validator chỉ kiểm tra B5 khi bật `rest_after_N`.)
 13. **Lịch bác sĩ, ngoại trú, dược sĩ:** chưa có cấu trúc file (mục 1).
+14. **Ngoại lệ của B12 (44 giờ/tuần):** con số 44 giờ đã chốt, nhưng chưa quyết cách xử lý tuần có ngày nghỉ không tính giờ (nghỉ ốm, thai sản…: `M`, `L`, `B`, `KH`, `TL`, `O`) và tuần có ngày lễ. Hiện áp dụng đúng 44 giờ, nên người nghỉ dài ngày làm máy báo "không xếp được" (chỉ rõ người, tuần). Lịch xếp tay mẫu có nhiều tuần 36 giờ (3 ca 12 giờ), sẽ báo lỗi V12.
 
 Câu hỏi cho khoa nằm ở [04_open_questions.md](04_open_questions.md) và [`report/need_provide_more_constraint.md`](../report/need_provide_more_constraint.md). Có câu trả lời thì cập nhật cột trạng thái ở mục 4, 5, 8 và JSON.

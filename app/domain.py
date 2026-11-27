@@ -335,7 +335,7 @@ RULE_PARAMS = [
      "Bắt buộc khi bật ô bên dưới (lỗi V12), nếu không chỉ cảnh báo W6."),
     ("Giờ làm", "hard_rules.min_week_hours_hard", "Giờ tối thiểu mỗi tuần là bắt buộc", bool, 0, 1,
      "Bật: máy không trả về lịch có người nội trú dưới giờ tối thiểu trong một tuần trọn (lỗi V12). "
-     "Tắt: chỉ cảnh báo W6. Mặc định bật 44 giờ (yêu cầu 27/11/2026). Tuần có ngày nghỉ ốm, thai sản... "
+     "Tắt: chỉ cảnh báo W6. Mặc định bật 44 giờ (đã chốt 27/11/2026). Tuần có ngày nghỉ ốm, thai sản... "
      "chưa có ngoại lệ."),
     ("Giờ làm", "hours_target.max_hours_per_week", "Giờ tối đa mỗi tuần", int, 0, 100,
      "Như trên. 0 = không giới hạn."),
