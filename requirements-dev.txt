@@ -1,0 +1,7 @@
+# Thư viện chỉ dùng khi kiểm thử giao diện bằng trình duyệt thật (tests/e2e). Bản chạy demo không cần.
+#   .venv/bin/pip install -r requirements-dev.txt
+# Dùng Google Chrome đã cài trên máy (channel "chrome"); không có Chrome thì: .venv/bin/playwright install chromium
+-r requirements.txt
+playwright>=1.49
+pytest-playwright>=0.6
+axe-playwright-python>=0.1.4
