@@ -64,7 +64,7 @@ def page_depts() -> None:
     with a.form("dept_form", clear_on_submit=True, border=True):
         st.subheader("Thêm khoa")
         name = st.text_input("Tên khoa", placeholder="vd. Khoa Mắt (giả lập)")
-        cd = st.selectbox("Chức danh của lịch", list(dm.CHUC_DANH), index=1, format_func=dm.CHUC_DANH.get,
+        cd = st.selectbox("Chức danh của lịch", list(dm.CHUC_DANH), index=0, format_func=dm.CHUC_DANH.get,
                           help="Mỗi khoa có thể có lịch riêng cho Bác sĩ, Điều dưỡng, Dược sĩ. Thêm từng lịch một.")
         ids = list(labels)
         rid = st.selectbox("Bộ quy tắc", ids, format_func=labels.get,

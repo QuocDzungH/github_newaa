@@ -44,18 +44,61 @@ def test_login_then_choose_dept(db):
     at.run()
     _ok(at)
     assert at.title[0].value == "Chọn khoa để làm việc"
-    next(b for b in at.button if b.label.startswith("Vào khoa")).click()     # khoa xếp lịch đứng đầu
+    _click(at, "Chọn khoa")                                                   # khoa xếp lịch đứng đầu: Khoa Sản
+    assert at.title[0].value == "Khoa Sản"
+    _click(at, "Vào lịch Điều dưỡng")
+    assert at.title[0].value == "Các kỳ lịch"
+
+
+def _click(at: AppTest, label: str) -> None:
+    next(b for b in at.button if b.label == label and not b.disabled).click()
     at.run()
     _ok(at)
-    assert at.title[0].value == "Các kỳ lịch"
+
+
+def _login(at: AppTest, user: str) -> None:
+    at.text_input[0].set_value(user)
+    at.text_input[1].set_value("demo")
+    _click(at, "Đăng nhập")
 
 
 def test_staff_logs_in_straight_to_my_schedule(db):
     at = AppTest.from_file(APP, default_timeout=120).run()
-    next(b for b in at.button if b.label == "Điều dưỡng NV3").click()
+    _click(at, "NV3 · Điều dưỡng")
+    assert at.title[0].value == "Lịch của tôi"
+
+
+def test_demo_scheduler_chooses_khoa_then_schedule(db):
+    """Đăng nhập demo "Xếp lịch" → chọn khoa → chọn lịch Điều dưỡng / Bác sĩ; Khoa Dược chỉ có Dược sĩ."""
+    at = AppTest.from_file(APP, default_timeout=120).run()
+    _click(at, "Vào với vai trò xếp lịch")
+    assert at.title[0].value == "Chọn khoa để làm việc"
+    khoa = [s.value for s in at.subheader]
+    assert {"Khoa Sản", "Khoa Khám bệnh", "Khoa Dược", "Khoa Cấp cứu"} <= set(khoa)
+    assert not any("giả lập" in k for k in khoa)
+    _click(at, "Chọn khoa")                                    # thứ tự theo tên: khoa đầu tiên
+    labels = [b.label for b in at.button]
+    assert labels.index("Vào lịch Điều dưỡng") < labels.index("Vào lịch Bác sĩ")
+    _click(at, "← Chọn khoa khác")
+    at.button(key="khoa_Khoa Dược").click()
     at.run()
     _ok(at)
-    assert at.title[0].value == "Lịch của tôi"
+    assert at.title[0].value == "Khoa Dược"
+    assert [b.label for b in at.button if b.label.startswith("Vào lịch")] == ["Vào lịch Dược sĩ"]
+    _click(at, "Vào lịch Dược sĩ")
+    assert at.title[0].value == "Các kỳ lịch"
+
+
+def test_step_two_shows_unassigned_schedule_disabled(db):
+    at = AppTest.from_file(APP, default_timeout=120).run()
+    _login(at, "ddk.demo")
+    assert "Khoa Khám bệnh" in [s.value for s in at.subheader]
+    at.button(key="khoa_Khoa Khám bệnh").click()
+    at.run()
+    _ok(at)
+    assert at.title[0].value == "Khoa Khám bệnh"
+    assert not at.button(key="enter_khambenh").disabled                     # Điều dưỡng: có quyền xếp lịch
+    assert at.button(key="noaccess_khambenh_bs").disabled                    # Bác sĩ: chưa được gán
 
 
 def test_all_manager_pages_render(db):
@@ -98,13 +141,10 @@ def test_pages_render_for_dept_without_periods(db):
 
 def test_template_ruleset_warning_and_choose_many_depts(db):
     at = AppTest.from_file(APP, default_timeout=120).run()
-    next(b for b in at.button if b.label == "ĐD trưởng khối").click()
-    at.run()
-    _ok(at)
+    _login(at, "ddk.demo")
     assert at.title[0].value == "Chọn khoa để làm việc"
-    next(b for b in at.button if b.label.startswith("Vào khoa")).click()
-    at.run()
-    _ok(at)
+    _click(at, "Chọn khoa")
+    _click(at, "Vào lịch Điều dưỡng")
     assert any("bộ quy tắc giả lập" in w.value and "Khác Khoa Sản" in w.value for w in at.warning)
 
 
@@ -117,9 +157,7 @@ def test_staff_sees_preferences_tab(db):
 
 def test_choose_khoa_then_job_title(db):
     at = AppTest.from_file(APP, default_timeout=120).run()
-    next(b for b in at.button if b.label == "Trưởng khoa Sản").click()
-    at.run()
-    _ok(at)
+    _login(at, "tk.demo")
     assert at.title[0].value == "Chọn khoa để làm việc"
     next(b for b in at.button if b.label == "Chọn khoa").click()
     at.run()

@@ -79,6 +79,28 @@ def precheck(problem: Problem) -> list[str]:
             if ub < lo:
                 msgs.append(f"{s.code}: xếp kín mọi ngày còn trống cũng chỉ được {ub} giờ, cần tối thiểu {lo} giờ "
                             f"(khoa đang bật giờ tối thiểu bắt buộc). Bớt ngày nghỉ không tính giờ hoặc tắt quy tắc này.")
+    if problem.min_week_hours_hard():
+        # Giờ tối thiểu mỗi tuần bắt buộc (V12): tuần có nhiều ngày nghỉ không tính giờ thì không đạt được
+        wlo, _ = problem.week_hours_range()
+        top = max(problem.ruleset.hours_of(c) for c in ("D", "N", "AD"))
+        for days in problem.full_weeks():
+            for s in pool:
+                if s.kind != INPATIENT:
+                    continue
+                ub, off = 0, []
+                for d in days:
+                    pre = problem.prefilled.get((s.code, d))
+                    if pre is not None:
+                        ub += problem.ruleset.hours_of(pre)
+                        if pre in leave and not problem.ruleset.hours_of(pre):
+                            off.append(pre)
+                    elif (s.code, d) not in problem.blocked:
+                        ub += top
+                if ub < wlo:
+                    why = f" (đang nghỉ {len(off)} ngày không tính giờ: {', '.join(sorted(set(off)))})" if off else ""
+                    msgs.append(f"{s.code} tuần {problem.days[days[0]]:%d/%m} – {problem.days[days[-1]]:%d/%m}: "
+                                f"xếp kín các ngày còn trống cũng chỉ được {ub} giờ, cần tối thiểu {wlo} giờ{why}. "
+                                f"Khoa đang bật giờ tối thiểu mỗi tuần bắt buộc.")
     return msgs
 
 
@@ -105,7 +127,8 @@ def diagnose(problem: Problem, time_limit: float = 20) -> list[str]:
     bundle = build_model(problem, with_slack=True)
     # Thiếu người nặng hơn thiếu giờ (1 người thiếu = 100 giờ thiếu), để máy chỉ ra thiếu giờ
     # chỉ khi đủ người mà vẫn không đạt giờ tối thiểu.
-    bundle.model.Minimize(sum((1 if kind.startswith("hours|") else 100) * v for (kind, _), v in bundle.slack.items()))
+    bundle.model.Minimize(sum((1 if kind.startswith(("hours|", "whours|")) else 100) * v
+                              for (kind, _), v in bundle.slack.items()))
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = float(time_limit)
     solver.parameters.num_search_workers = 8
@@ -123,6 +146,10 @@ def diagnose(problem: Problem, time_limit: float = 20) -> list[str]:
         if kind.startswith("hours|"):
             msgs.append(f"{kind.split('|', 1)[1]}: thiếu {v} giờ so với mức tối thiểu {lo} giờ của kỳ "
                         f"(khoa đang bật giờ tối thiểu bắt buộc).")
+        elif kind.startswith("whours|"):
+            wlo, _ = problem.week_hours_range()
+            msgs.append(f"{kind.split('|', 1)[1]} tuần bắt đầu {problem.days[d]:%d/%m}: thiếu {v} giờ so với mức "
+                        f"tối thiểu {wlo} giờ mỗi tuần (khoa đang bật bắt buộc).")
         else:
             msgs.append(f"{_fmt(problem, d)}: thiếu {v} {_label(kind)}.")
     if not msgs:

@@ -161,6 +161,19 @@ def build_model(problem: Problem, with_slack: bool = False) -> ModelBundle:
             else:
                 m.Add(hours >= lo)
 
+    if problem.min_week_hours_hard():
+        # Giờ tối thiểu mỗi tuần trọn (Thứ 2 – Chủ nhật trong kỳ) là bắt buộc (V12)
+        wlo, _ = problem.week_hours_range()
+        for days in problem.full_weeks():
+            for s in inpatient:
+                hours = staff_hours_expr(bundle, s, days)
+                if with_slack:
+                    short = m.NewIntVar(0, wlo, f"wshort_{s}_{days[0]}")
+                    bundle.slack[f"whours|{s}", days[0]] = short
+                    m.Add(hours + short >= wlo)
+                else:
+                    m.Add(hours >= wlo)
+
     if hard["rest_after_N"]:
         for s in bundle.schedulable:
             if problem.before(s, 1) == "N":

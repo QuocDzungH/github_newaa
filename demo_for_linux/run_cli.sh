@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Chạy 3 kịch bản dòng lệnh trên dữ liệu giả lập và đối chiếu với kết quả mong đợi.
-#   a) binh_thuong : xếp lịch bình thường  -> phải ra [OPTIMAL] hoặc [FEASIBLE], đạt 10/10 quy tắc
+#   a) binh_thuong : xếp lịch bình thường  -> phải ra [OPTIMAL] hoặc [FEASIBLE], đạt 11/11 quy tắc
 #   b) thieu_nguoi : thiếu người           -> phải ra [INFEASIBLE] kèm lý do
 #   c) lich_tu_xep : kiểm tra lịch xếp tay -> phải ra [KIEM_TRA_LOI] (cài sẵn 4 loại lỗi)
 #

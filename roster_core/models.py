@@ -224,6 +224,11 @@ class Problem:
         """Khoa bật "giờ tối thiểu mỗi kỳ là bắt buộc" (K5): dưới mức là lỗi, không chỉ cảnh báo."""
         return bool(self.ruleset["hard_rules"].get("min_hours_hard"))
 
+    def min_week_hours_hard(self) -> bool:
+        """Khoa bật "giờ tối thiểu mỗi tuần là bắt buộc": tuần trọn (T2–CN) dưới mức là lỗi V12, không chỉ cảnh báo W6."""
+        wk = self.week_hours_range()
+        return bool(self.ruleset["hard_rules"].get("min_week_hours_hard")) and bool(wk and wk[0])
+
 
 @dataclass
 class Violation:

@@ -91,7 +91,7 @@ done
 
 ## Chạy demo
 
-- **Màn hình web:** chạy `./app/run.sh` (Windows: `app\run.bat`), rồi mở `http://127.0.0.1:8501`. Màn hình chỉ mở trên máy này và không gửi thống kê sử dụng. Đăng nhập bằng tài khoản giả lập (mật khẩu `demo`, có nút đăng nhập nhanh), chọn khoa, mở kỳ Nháp, bấm **Xếp lịch giúp tôi**, rồi **Tải file Excel**. Lần mở đầu tiên app tạo dữ liệu giả lập, mất khoảng 20–30 giây.
+- **Màn hình web:** chạy `./app/run.sh` (Windows: `app\run.bat`), rồi mở `http://127.0.0.1:8501`. Màn hình chỉ mở trên máy này và không gửi thống kê sử dụng. Đăng nhập bằng tài khoản giả lập (mật khẩu `demo`; khung "Dùng thử bản demo" có 2 vai trò Xếp lịch và Nhân viên y tế), chọn khoa, chọn lịch Điều dưỡng hoặc Bác sĩ, mở kỳ Nháp, bấm **Xếp lịch giúp tôi**, rồi **Tải file Excel**. Lần mở đầu tiên app tạo dữ liệu giả lập, mất khoảng 20–30 giây.
 - **Dùng thử với khoa** (dữ liệu giả lập, trên máy này): tải lại trang (F5) không bị đăng xuất; đặt biến môi trường `SC04_HIDE_DEMO_LOGIN=1` trước khi chạy để ẩn nút đăng nhập nhanh; người dùng đổi mật khẩu ở **Tài khoản của tôi**; quản trị tải file sao lưu ở **Sao lưu dữ liệu** trước và sau buổi thử.
 - **Dòng lệnh:**
 
@@ -105,7 +105,7 @@ Ba kịch bản cho kết quả sau:
 
 | Kịch bản | Kết quả |
 | :-- | :-- |
-| Bình thường | Xếp được lịch trong khoảng 20 giây, đạt 10/10 quy tắc bắt buộc |
+| Bình thường | Xếp được lịch trong khoảng 20 giây, đạt 11/11 quy tắc bắt buộc (gồm tối thiểu 44 giờ mỗi tuần) |
 | Thiếu người | Báo không xếp được, nêu ngày và lý do |
 | Lịch xếp tay | Chế độ kiểm tra, tìm ra 4 lỗi đã cài sẵn |
 

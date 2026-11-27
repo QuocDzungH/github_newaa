@@ -270,7 +270,7 @@ def display(username: str) -> str:
 # ---------- Quản trị ----------
 
 # Chức danh: mỗi khoa có thể có lịch riêng cho từng chức danh (một "đơn vị lịch" = khoa + chức danh)
-CHUC_DANH = {"BS": "Bác sĩ", "DD": "Điều dưỡng", "DS": "Dược sĩ"}
+CHUC_DANH = {"DD": "Điều dưỡng", "BS": "Bác sĩ", "DS": "Dược sĩ"}       # thứ tự hiện ở bước chọn lịch
 
 
 def _with_group(d: dict | None) -> dict | None:
@@ -331,7 +331,12 @@ RULE_PARAMS = [
     ("Giờ làm", "hours_target.max_hours", "Giờ tối đa mỗi kỳ (tháng)", int, 0, 400,
      "Máy cố đạt, không bắt buộc; ai vượt mức có cảnh báo W1."),
     ("Giờ làm", "hours_target.min_hours_per_week", "Giờ tối thiểu mỗi tuần", int, 0, 100,
-     "Tính theo tuần trọn vẹn Thứ 2 – Chủ nhật trong kỳ, gồm cả giờ nghỉ phép. 0 = không áp dụng. Cảnh báo W6."),
+     "Tính theo tuần trọn vẹn Thứ 2 – Chủ nhật trong kỳ, gồm cả giờ nghỉ phép. 0 = không áp dụng. "
+     "Bắt buộc khi bật ô bên dưới (lỗi V12), nếu không chỉ cảnh báo W6."),
+    ("Giờ làm", "hard_rules.min_week_hours_hard", "Giờ tối thiểu mỗi tuần là bắt buộc", bool, 0, 1,
+     "Bật: máy không trả về lịch có người nội trú dưới giờ tối thiểu trong một tuần trọn (lỗi V12). "
+     "Tắt: chỉ cảnh báo W6. Mặc định bật 44 giờ (yêu cầu 27/11/2026). Tuần có ngày nghỉ ốm, thai sản... "
+     "chưa có ngoại lệ."),
     ("Giờ làm", "hours_target.max_hours_per_week", "Giờ tối đa mỗi tuần", int, 0, 100,
      "Như trên. 0 = không giới hạn."),
     ("Giờ làm", "hard_rules.min_hours_hard", "Giờ tối thiểu mỗi kỳ là bắt buộc", bool, 0, 1,
@@ -1193,6 +1198,19 @@ def leave_warnings(r: dict) -> list[str]:
             if h < lo:
                 hard = " Khoa đang bật giờ tối thiểu bắt buộc, lịch sẽ báo lỗi V11." if problem.min_hours_hard() else ""
                 out.append(f"**Thiếu giờ:** {r['staff']} còn {h}h sau khi nghỉ (dưới {lo}h).{hard}")
+            if problem.min_week_hours_hard():
+                # Chỉ báo các tuần trọn có ngày nghỉ này rơi vào
+                wlo, _ = problem.week_hours_range()
+                touched = {p.idx(r["start_d"] + timedelta(days=k)) for k in range((r["end_d"] - r["start_d"]).days + 1)
+                           if p.has(r["start_d"] + timedelta(days=k))}
+                for days in problem.full_weeks():
+                    if not touched & set(days):
+                        continue
+                    wh = sum(rs.hours_of(grid.get((r["staff"], i))) for i in days)
+                    if wh < wlo:
+                        out.append(f"**Thiếu giờ tuần:** {r['staff']} tuần {ddmm(p.day(days[0]))} – "
+                                   f"{ddmm(p.day(days[-1]))} còn {wh}h sau khi nghỉ (dưới {wlo}h). Khoa đang bật giờ "
+                                   "tối thiểu mỗi tuần bắt buộc, lịch sẽ báo lỗi V12.")
     if r["code"] == "P":
         year = r["start_d"].year
         used = annual_leave_days(r["dept"], r["staff"], year)
@@ -2076,37 +2094,52 @@ DEMO_ACCOUNTS = [
     ("nv9.demo", "Điều dưỡng NV9 (giả lập)", False), ("nv12.demo", "Điều dưỡng NV12 (giả lập)", False),
     ("admin.demo", "Quản trị (giả lập)", True), ("ddk.demo", "Điều dưỡng trưởng khối (giả lập)", False),
     ("bs.demo", "Bác sĩ trưởng khoa (giả lập)", False), ("bs3.demo", "Bác sĩ BS3 (giả lập)", False),
-    ("ds.demo", "Dược sĩ trưởng khoa Dược (giả lập)", False)]
+    ("ds.demo", "Dược sĩ trưởng khoa Dược (giả lập)", False),
+    ("xeplich.demo", "Người xếp lịch (giả lập)", False)]
 TEMPLATE_RULESET = "mau_dieu_duong_noi_tru"
-# Các khoa giả lập: tên chung của khoa lâm sàng, không lấy từ danh sách khoa thật của bệnh viện nào.
-# Chỉ Khoa Sản có bộ quy tắc đã khảo sát; các khoa khác dùng bộ quy tắc giả lập (rulesets/khoa_*_gia_lap.json)
-# cho đến khi phỏng vấn xong.
-DEMO_DEPTS = [("san", "Khoa Sản", svc.DEFAULT_RULESET_ID), ("nhi", "Khoa Nhi (giả lập)", "khoa_nhi_gia_lap"),
-              ("noi", "Khoa Nội tổng hợp (giả lập)", "khoa_noi_gia_lap"),
-              ("ngoai", "Khoa Ngoại tổng hợp (giả lập)", "khoa_ngoai_gia_lap"),
-              ("hstc", "Khoa Hồi sức tích cực (giả lập)", "khoa_hstc_gia_lap"),
-              ("capcuu", "Khoa Cấp cứu (giả lập)", "khoa_capcuu_gia_lap"),
-              ("san_bs", "Khoa Sản · Bác sĩ", "bac_si_gia_lap"),
-              ("noi_bs", "Khoa Nội tổng hợp (giả lập) · Bác sĩ", "bac_si_gia_lap"),
-              ("duoc", "Khoa Dược (giả lập)", "duoc_si_gia_lap")]
+# Các khoa giả lập: tên chung của khoa, không lấy từ danh sách khoa thật của bệnh viện nào.
+# Chỉ Khoa Sản (lịch Điều dưỡng) có bộ quy tắc đã khảo sát; các lịch khác dùng bộ quy tắc giả lập
+# (rulesets/*_gia_lap.json) hoặc bộ mẫu cho đến khi phỏng vấn xong. Thẻ khoa vẫn hiện nhãn "Quy tắc giả lập".
+# Mỗi khoa lâm sàng có 2 lịch: Điều dưỡng (mã khoa) và Bác sĩ (mã khoa + "_bs"); Khoa Dược chỉ có lịch Dược sĩ.
+_DEMO_KHOA = [("san", "Khoa Sản", svc.DEFAULT_RULESET_ID), ("nhi", "Khoa Nhi", "khoa_nhi_gia_lap"),
+              ("noi", "Khoa Nội tổng hợp", "khoa_noi_gia_lap"), ("ngoai", "Khoa Ngoại tổng hợp", "khoa_ngoai_gia_lap"),
+              ("hstc", "Khoa Hồi sức tích cực", "khoa_hstc_gia_lap"), ("capcuu", "Khoa Cấp cứu", "khoa_capcuu_gia_lap"),
+              ("khambenh", "Khoa Khám bệnh", TEMPLATE_RULESET)]
+DEMO_DEPTS = ([(k, name, rid) for k, name, rid in _DEMO_KHOA]
+              + [(f"{k}_bs", f"{name} · Bác sĩ", "bac_si_gia_lap") for k, name, _ in _DEMO_KHOA]
+              + [("duoc", "Khoa Dược", "duoc_si_gia_lap")])
 # (đơn vị, khoa, chức danh) của dữ liệu giả lập
-DEMO_GROUPS = [("san", "Khoa Sản", "DD"), ("san_bs", "Khoa Sản", "BS"), ("nhi", "Khoa Nhi (giả lập)", "DD"),
-               ("noi", "Khoa Nội tổng hợp (giả lập)", "DD"), ("noi_bs", "Khoa Nội tổng hợp (giả lập)", "BS"),
-               ("ngoai", "Khoa Ngoại tổng hợp (giả lập)", "DD"), ("hstc", "Khoa Hồi sức tích cực (giả lập)", "DD"),
-               ("capcuu", "Khoa Cấp cứu (giả lập)", "DD"), ("duoc", "Khoa Dược (giả lập)", "DS")]
+DEMO_GROUPS = ([(k, name, "DD") for k, name, _ in _DEMO_KHOA] + [(f"{k}_bs", name, "BS") for k, name, _ in _DEMO_KHOA]
+               + [("duoc", "Khoa Dược", "DS")])
+# Tên khoa của các bản demo trước (có chữ "(giả lập)"): đổi sang tên mới nếu quản trị chưa sửa.
+_DEMO_RENAMES = {f"{n} (giả lập)": n for n in ("Khoa Nhi", "Khoa Nội tổng hợp", "Khoa Ngoại tổng hợp",
+                                              "Khoa Hồi sức tích cực", "Khoa Cấp cứu", "Khoa Dược")}
+_DEMO_RENAMES["Khoa Nội tổng hợp (giả lập) · Bác sĩ"] = "Khoa Nội tổng hợp · Bác sĩ"
 # Giá trị các bản demo trước gán cho khoa giả lập; còn đúng giá trị này nghĩa là quản trị chưa đổi,
 # nên được chuyển sang bộ giả lập riêng của khoa.
 _OLD_DEMO_RULESETS = {"khoa_san_dieu_duong v2", TEMPLATE_RULESET}
-DEMO_ASSIGN = [("ddt.demo", "san", XEP, "LeadDD1"), ("ddt.demo", "nhi", XEM, ""), ("tk.demo", "san", XEP, ""),
+DEMO_ASSIGN = [("ddt.demo", "san", XEP, "LeadDD1"), ("ddt.demo", "nhi", XEM, ""), ("ddt.demo", "duoc", XEM, ""),
+               ("tk.demo", "san", XEP, ""),
                ("nv3.demo", "san", XEM, "NV3"), ("nv6.demo", "san", XEM, "NV6"), ("nv9.demo", "san", XEM, "NV9"),
                ("nv12.demo", "san", XEM, "NV12"), ("ddk.demo", "noi", XEP, ""), ("ddk.demo", "ngoai", XEP, ""),
-               ("ddk.demo", "hstc", XEP, ""), ("ddk.demo", "capcuu", XEP, ""),
+               ("ddk.demo", "hstc", XEP, ""), ("ddk.demo", "capcuu", XEP, ""), ("ddk.demo", "khambenh", XEP, ""),
                ("tk.demo", "san_bs", XEP, ""), ("bs.demo", "san_bs", XEP, "LeadBS1"), ("bs.demo", "noi_bs", XEP, ""),
+               ("bs.demo", "khambenh_bs", XEP, ""),
                ("bs3.demo", "san_bs", XEM, "BS3"), ("ds.demo", "duoc", XEP, "")]
+# Tài khoản "Xếp lịch" của trang đăng nhập demo: xếp lịch được ở mọi lịch của mọi khoa giả lập
+DEMO_ASSIGN += [("xeplich.demo", did, XEP, "") for did, _, _ in DEMO_GROUPS]
+DEMO_SCHEDULER = "xeplich.demo"
+# Nút "Nhân viên y tế" ở trang đăng nhập: (tài khoản, nhãn nút, nhóm)
+DEMO_STAFF = [("nv3.demo", "NV3 · Điều dưỡng", "Khoa Sản · Điều dưỡng"),
+              ("nv6.demo", "NV6 · Điều dưỡng", "Khoa Sản · Điều dưỡng"),
+              ("nv9.demo", "NV9 · Điều dưỡng", "Khoa Sản · Điều dưỡng"),
+              ("nv12.demo", "NV12 · Điều dưỡng", "Khoa Sản · Điều dưỡng"),
+              ("bs3.demo", "BS3 · Bác sĩ", "Khoa Sản · Bác sĩ")]
 
 
 def seed_demo(time_limit: float | None = None) -> None:
-    """Tạo dữ liệu giả lập khi chạy lần đầu: 6 khoa, 8 tài khoản (mật khẩu demo); Khoa Sản có 3 kỳ lịch
+    """Tạo dữ liệu giả lập khi chạy lần đầu: 8 khoa (15 lịch theo chức danh), các tài khoản demo (mật khẩu demo);
+    Khoa Sản có 3 kỳ lịch
     (kỳ chứa hôm nay và kỳ sau đã chốt, kỳ sau nữa còn Nháp) và vài yêu cầu mẫu; các khoa khác chưa có kỳ."""
     if not store.is_empty():
         return
@@ -2204,6 +2237,11 @@ def _add_demo_depts() -> None:
         if did != "san":
             store.run(f"UPDATE dept SET ruleset=? WHERE id=? AND ruleset IN ({','.join('?' * len(_OLD_DEMO_RULESETS))})",
                       rid, did, *sorted(_OLD_DEMO_RULESETS))
+    demo_ids = [did for did, _, _ in DEMO_DEPTS]
+    marks = ",".join("?" * len(demo_ids))
+    for old, new in _DEMO_RENAMES.items():         # bỏ chữ "(giả lập)" trong tên khoa của dữ liệu demo cũ
+        store.run(f"UPDATE dept SET name=? WHERE name=? AND id IN ({marks})", new, old, *demo_ids)
+        store.run(f"UPDATE dept_group SET khoa=? WHERE khoa=? AND dept IN ({marks})", new, old, *demo_ids)
     for did, khoa, cd in DEMO_GROUPS:
         if dept(did) is not None:
             store.run("INSERT OR IGNORE INTO dept_group (dept, khoa, chuc_danh) VALUES (?,?,?)", did, khoa, cd)

@@ -30,6 +30,7 @@ RULES = {
     "V9": "Người hành chính nghỉ thì khối nội trú có người làm AD bù",
     "V10": "Thay người trong tua D/N đúng cọc (cùng cọc hoặc lệch 1 cọc)",
     "V11": "Mỗi điều dưỡng nội trú đạt giờ tối thiểu của kỳ (khi khoa bật bắt buộc)",
+    "V12": "Mỗi người nội trú đạt giờ tối thiểu mỗi tuần trọn T2–CN (khi khoa bật bắt buộc)",
     "W1": "Tổng giờ nằm trong khoảng cho phép",
     "W2": "Số người có mặt làm AD mỗi ngày nằm trong khoảng mong muốn",
     "W5": "Có gọi người dự phòng",
@@ -53,6 +54,8 @@ def active_rules(rs: dict) -> set[str]:
         on.add("V10")
     if hr.get("min_hours_hard"):
         on.add("V11")
+    if hr.get("min_week_hours_hard") and int(rs["hours_target"].get("min_hours_per_week") or 0):
+        on.add("V12")
     return on
 
 
@@ -198,13 +201,17 @@ def validate(problem: Problem, grid: dict[tuple[str, int], str], check_only: boo
 
     wlo = int(ht.get("min_hours_per_week") or 0)
     whi = int(ht.get("max_hours_per_week") or 0)
+    hard_week = bool(rs["hard_rules"].get("min_week_hours_hard")) and wlo > 0
     if wlo or whi:
         d0 = next((d for d in range(n) if problem.days[d].weekday() == 0), n)
         weeks = [range(d, d + 7) for d in range(d0, n - 6, 7)]
         for s in inpatient:
             for wk in weeks:
                 h = sum(_hours(rs, g(s.code, d)) for d in wk)
-                if h < wlo or (whi and h > whi):
+                if hard_week and h < wlo:
+                    add("V12", LOI, f"{s.code} tuần {_day(problem, wk[0])} – {_day(problem, wk[-1])} có {h}h, "
+                                    f"cần tối thiểu {wlo}h.", s.code, wk[0])
+                elif h < wlo or (whi and h > whi):
                     add("W6", CANH_BAO, f"{s.code} tuần {_day(problem, wk[0])} – {_day(problem, wk[-1])} có {h}h, "
                                         f"khoa đặt {wlo}–{whi or '∞'}h.", s.code, wk[0])
 

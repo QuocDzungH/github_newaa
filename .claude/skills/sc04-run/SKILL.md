@@ -16,15 +16,22 @@ description: How to start, log in to and drive the SC-04 Streamlit duty-roster d
 - Stop the server when done (kill the background job). Never set `HOST=0.0.0.0`.
 
 ## Log in
-Password for every demo account is `demo`. The login page has quick-login buttons with these labels:
+Password for every demo account is `demo`. The login page has a "Dùng thử bản demo" box with two roles:
 
-| Account | Quick-login label | Lands on |
+| Button | Account | Lands on |
 | :-- | :-- | :-- |
-| `ddt.demo` | Điều dưỡng trưởng | Chọn khoa (Khoa Sản = scheduler, Khoa Nhi = viewer) |
-| `tk.demo` | Trưởng khoa Sản | Chọn khoa → step 2 (Điều dưỡng / Bác sĩ) |
-| `ddk.demo` | ĐD trưởng khối | Chọn khoa (4 departments) |
-| `nv3.demo` | Điều dưỡng NV3 | Lịch của tôi (viewer) |
-| `admin.demo` | Quản trị | Các khoa trong bệnh viện |
+| Vào với vai trò xếp lịch | `xeplich.demo` (scheduler in every schedule) | Chọn khoa (step 1) → Chọn lịch Điều dưỡng / Bác sĩ (step 2) |
+| NV3 · Điều dưỡng (also NV6, NV9, NV12, BS3 · Bác sĩ) | `nv3.demo` … | Lịch của tôi (viewer) |
+| Đăng nhập quản trị (demo) | `admin.demo` | Các khoa trong bệnh viện |
+
+Other accounts, typed into the form:
+- `ddt.demo`: Khoa Sản as scheduler; viewer in Khoa Nhi and Khoa Dược.
+- `ddk.demo`: Nội, Ngoại, Hồi sức tích cực, Cấp cứu and Khám bệnh.
+- `tk.demo`
+- `bs.demo`
+- `ds.demo`
+
+Step 2 always lists every schedule of the khoa. A schedule the user isn't assigned to shows a disabled "Chưa có quyền" button.
 
 Full list: `DEMO_ACCOUNTS` / `DEMO_ASSIGN` in `app/domain.py`.
 

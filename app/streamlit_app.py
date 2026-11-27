@@ -122,19 +122,32 @@ def page_login() -> None:
             _do_login(u, p)
     if not SHOW_DEMO:
         return
-    st.caption("Tài khoản giả lập (mật khẩu `demo`): ddt.demo (Điều dưỡng trưởng, Khoa Sản và Khoa Nhi), "
-               "ddk.demo (Điều dưỡng trưởng khối, 4 khoa Nội, Ngoại, Hồi sức, Cấp cứu), tk.demo (Trưởng khoa Sản: "
-               "lịch Điều dưỡng và Bác sĩ), bs.demo (Bác sĩ trưởng: Khoa Sản, Khoa Nội), bs3.demo (bác sĩ BS3), "
-               "ds.demo (Trưởng khoa Dược), nv3.demo / nv6.demo / nv9.demo / nv12.demo (điều dưỡng), "
-               "admin.demo (quản trị, xem mọi khoa).")
-    st.caption("Đăng nhập nhanh (demo):")
-    quick = [("ddt.demo", "Điều dưỡng trưởng"), ("ddk.demo", "ĐD trưởng khối"), ("nv3.demo", "Điều dưỡng NV3"),
-             ("nv6.demo", "Điều dưỡng NV6"), ("tk.demo", "Trưởng khoa Sản"), ("bs.demo", "Bác sĩ trưởng"),
-             ("bs3.demo", "Bác sĩ BS3"), ("ds.demo", "Dược sĩ trưởng"), ("admin.demo", "Quản trị")]
-    for row in (quick[:5], quick[5:]):
-        for col, (u, label) in zip(st.columns(5), row):
-            if col.button(label, key=f"q_{u}", width="stretch"):
-                _do_login(u, dm.DEMO_PASSWORD)
+    st.subheader("Dùng thử bản demo")
+    st.caption("Chọn vai trò để vào nhanh, không cần gõ mật khẩu.")
+    xep, nv = st.columns(2)
+    with xep.container(border=True):
+        st.markdown("#### 🗓️ Xếp lịch")
+        st.caption("Tạo kỳ, cho máy xếp, sửa và chốt lịch. Bước sau: chọn khoa, rồi chọn lịch Điều dưỡng, "
+                   "Bác sĩ (hoặc Dược sĩ với Khoa Dược).")
+        if st.button("Vào với vai trò xếp lịch", key="q_xep", type="primary", width="stretch"):
+            _do_login(dm.DEMO_SCHEDULER, dm.DEMO_PASSWORD)
+    with nv.container(border=True):
+        st.markdown("#### 🩺 Nhân viên y tế")
+        st.caption("Xem lịch của tôi, xin nghỉ, đổi ca, gửi nguyện vọng. Chọn một người:")
+        groups: dict[str, list[tuple[str, str]]] = {}
+        for u, label, group in dm.DEMO_STAFF:
+            groups.setdefault(group, []).append((u, label))
+        for group, people in groups.items():
+            st.caption(group)
+            for col, (u, label) in zip(st.columns(4), people):
+                if col.button(label, key=f"q_{u}", width="stretch"):
+                    _do_login(u, dm.DEMO_PASSWORD)
+    if st.button("Đăng nhập quản trị (demo)", key="q_admin.demo", type="tertiary"):
+        _do_login("admin.demo", dm.DEMO_PASSWORD)
+    with st.expander("Tài khoản demo khác (gõ tên ở trên, mật khẩu `demo`)"):
+        st.caption("ddt.demo (Điều dưỡng trưởng: Khoa Sản, xem Khoa Nhi, Khoa Dược) · ddk.demo (Điều dưỡng trưởng "
+                   "khối: Nội, Ngoại, Hồi sức tích cực, Cấp cứu, Khám bệnh) · tk.demo (Trưởng khoa Sản) · "
+                   "bs.demo (Bác sĩ trưởng: Khoa Sản, Khoa Nội, Khoa Khám bệnh) · ds.demo (Trưởng khoa Dược).")
 
 
 def _do_login(u: str, p: str) -> None:
@@ -152,13 +165,21 @@ def _do_login(u: str, p: str) -> None:
 
 # ============================== Chọn khoa ==============================
 
+ROLE_LABEL = {dm.XEP: "Xếp lịch", dm.XEM: "Xem"}
+
+
+def _pending(dept_id: str) -> int:
+    """Việc đang chờ người xếp lịch của một lịch: đổi ca chờ duyệt và yêu cầu nghỉ chờ duyệt."""
+    return len(dm.swaps(dept_id, status="wait_mgr")) + len(dm.leaves(dept_id, status="pending"))
+
+
 def _unit_card(col, a: dict, title: str, button: str) -> None:
     """Thẻ một đơn vị lịch (khoa + chức danh) mà người dùng có vai trò."""
     d = dm.dept(a["dept"])
     rs = dm.dept_ruleset(d["id"])
     with col.container(border=True):
         st.subheader(title)
-        st.html(ui.pill(a["role"], "info" if a["role"] == dm.XEP else "draft")
+        st.html(ui.pill(ROLE_LABEL.get(a["role"], a["role"]), "info" if a["role"] == dm.XEP else "draft")
                 + (" " + ui.pill("Quy tắc mẫu" if rs["template"] else "Quy tắc giả lập", "wait")
                    if rs["unconfirmed"] else ""))
         st.caption(f"Mã trong lịch: **{a['staff'] or '–'}**")
@@ -173,8 +194,18 @@ def _unit_card(col, a: dict, title: str, button: str) -> None:
             st.rerun()
 
 
+def _no_access_card(col, d: dict) -> None:
+    """Thẻ lịch của khoa mà người dùng chưa được gán: hiện mờ, không vào được."""
+    with col.container(border=True):
+        st.subheader(d["cd_label"])
+        st.html(ui.pill("Chưa có quyền", "draft"))
+        st.caption("Bạn chưa được gán vào lịch này. Nhờ quản trị gán vai trò ở trang “Gán vai trò”.")
+        st.button("Chưa có quyền", key=f"noaccess_{d['id']}", disabled=True, width="stretch")
+
+
 def page_choose() -> None:
-    """Bước 1: chọn khoa. Bước 2: chọn chức danh (Bác sĩ / Điều dưỡng / Dược sĩ) khi khoa có nhiều lịch."""
+    """Bước 1: chọn khoa. Bước 2: chọn lịch theo chức danh (Điều dưỡng, Bác sĩ; Dược sĩ với Khoa Dược).
+    Bước 2 luôn hiện mọi lịch của khoa; lịch chưa được gán thì hiện mờ."""
     asg = dm.assignments(ss["user"])
     if not asg:
         st.title("Chọn khoa để làm việc")
@@ -183,30 +214,36 @@ def page_choose() -> None:
             logout()
             st.rerun()
         return
-    by_khoa: dict[str, list[dict]] = {}
+    mine = {a["dept"]: a for a in asg}
+    units_of: dict[str, list[dict]] = {}
     for a in asg:
-        by_khoa.setdefault(dm.dept(a["dept"])["khoa"], []).append(a)
-    order = list(dm.CHUC_DANH)
-    for v in by_khoa.values():
-        v.sort(key=lambda a: order.index(dm.dept(a["dept"])["chuc_danh"]))
+        khoa = dm.dept(a["dept"])["khoa"]
+        if khoa not in units_of:
+            units_of[khoa] = dm.units_of_khoa(khoa)          # theo thứ tự Điều dưỡng, Bác sĩ, Dược sĩ
     pick = ss.get("khoa_pick")
-    if pick in by_khoa and len(by_khoa[pick]) > 1:
+    if pick in units_of:
         st.title(pick)
-        st.caption("Bước 2/2 · Chọn lịch theo chức danh. Mỗi chức danh có lịch và quy tắc riêng.")
-        units = by_khoa[pick]
-        cols = st.columns(len(units))
-        for col, a in zip(cols, units):
-            d = dm.dept(a["dept"])
-            _unit_card(col, a, d["cd_label"], f"Vào lịch {d['cd_label']}")
+        st.caption("Bước 2/2 · Chọn lịch. Mỗi chức danh có lịch và quy tắc riêng.")
+        units = units_of[pick]
+        for col, d in zip(st.columns(max(2, len(units))), units):
+            if d["id"] in mine:
+                _unit_card(col, mine[d["id"]], d["cd_label"], f"Vào lịch {d['cd_label']}")
+            else:
+                _no_access_card(col, d)
         if st.button("← Chọn khoa khác", type="tertiary"):
             ss.pop("khoa_pick", None)
             st.rerun()
         return
     st.title("Chọn khoa để làm việc")
-    st.caption(f"Bước 1/2 · Bạn có vai trò ở {len(by_khoa)} khoa. Khoa có nhiều chức danh (Bác sĩ, Điều dưỡng, "
-               "Dược sĩ) sẽ hỏi chọn chức danh ở bước sau. Đổi khoa bất cứ lúc nào bằng nút “Đổi khoa” ở thanh bên.")
-    # khoa bạn xếp lịch đứng trước, rồi theo tên
-    names = sorted(by_khoa, key=lambda k: (not any(a["role"] == dm.XEP for a in by_khoa[k]), k.lower()))
+    st.caption(f"Bước 1/2 · Bạn có vai trò ở {len(units_of)} khoa. Chọn khoa, rồi chọn lịch Điều dưỡng, Bác sĩ "
+               "(hoặc Dược sĩ với Khoa Dược) ở bước sau. Đổi khoa bất cứ lúc nào bằng nút “Đổi khoa” ở thanh bên.")
+
+    def xep_in(khoa: str) -> list[dict]:
+        return [d for d in units_of[khoa] if mine.get(d["id"], {}).get("role") == dm.XEP]
+
+    # khoa bạn xếp lịch đứng trước, rồi khoa đã có kỳ lịch, rồi theo tên
+    names = sorted(units_of, key=lambda k: (not xep_in(k), not any(dm.periods(d["id"]) for d in units_of[k]),
+                                            k.lower()))
     if len(names) > 6:
         q = st.text_input("Tìm khoa", placeholder="Gõ một phần tên khoa", key="choose_q").strip().lower()
         names = [k for k in names if q in k.lower()]
@@ -214,18 +251,20 @@ def page_choose() -> None:
             st.info("Không có khoa nào khớp. Xóa ô tìm kiếm để xem tất cả.")
     cols = st.columns(min(3, len(names)) or 1)
     for k, khoa in enumerate(names):
-        col = cols[k % len(cols)]
-        units = by_khoa[khoa]
-        if len(units) == 1:
-            d = dm.dept(units[0]["dept"])
-            _unit_card(col, units[0], khoa, f"Vào khoa · lịch {d['cd_label']}")
-            continue
-        with col.container(border=True):
+        units = units_of[khoa]
+        with cols[k % len(cols)].container(border=True):
             st.subheader(khoa)
-            st.html(" ".join(ui.pill(f"{dm.dept(a['dept'])['cd_label']} · {a['role']}",
-                                     "info" if a["role"] == dm.XEP else "draft") for a in units))
-            st.caption(f"{len(units)} lịch theo chức danh.")
-            if st.button("Chọn khoa", key=f"khoa_{k}", type="primary", width="stretch"):
+            pills = []
+            for d in units:
+                a = mine.get(d["id"])
+                pills.append(ui.pill(f"{d['cd_label']} · {ROLE_LABEL.get(a['role'], a['role'])}",
+                                     "info" if a["role"] == dm.XEP else "draft") if a
+                             else ui.pill(f"{d['cd_label']} · chưa có quyền", "draft"))
+            st.html(" ".join(pills))
+            wait = sum(_pending(d["id"]) for d in xep_in(khoa) if dm.periods(d["id"]))
+            st.caption(f"{len(units)} lịch theo chức danh" + (f" · **{wait} việc đang chờ bạn**" if wait else "."))
+            if st.button("Chọn khoa", key=f"khoa_{khoa}", type="primary" if xep_in(khoa) else "secondary",
+                         width="stretch"):
                 ss["khoa_pick"] = khoa
                 st.rerun()
     if st.button("Đăng xuất", type="tertiary"):
@@ -243,16 +282,27 @@ def sidebar(role: str) -> None:
             st.caption("Quản trị hệ thống")
         else:
             a = dm.assignment(ss["user"], ss["dept"])
-            st.caption(f"{dm.dept(ss['dept'])['label']} · {role}" + (f" · Mã: {a['staff']}" if a and a["staff"] else ""))
+            d = dm.dept(ss["dept"])
+            st.caption(f"{d['khoa']} · lịch {d['cd_label']} · {ROLE_LABEL.get(role, role)}"
+                       + (f" · Mã: {a['staff']}" if a and a["staff"] else ""))
             rs = dm.dept_ruleset(ss["dept"])
             st.caption(f"Bộ quy tắc: {rs['name']} (v{rs['version']})"
                        + (f" · khoa chỉnh {rs['n_custom']} điều kiện" if rs["n_custom"] else ""))
-        c = st.columns(2)
-        if role != "ADMIN" and len(dm.assignments(ss["user"])) > 1 and c[0].button("Đổi khoa", width="stretch"):
-            ss.pop("dept", None)
-            ss.pop("khoa_pick", None)
-            st.rerun()
-        if c[1].button("Đăng xuất", width="stretch"):
+            mine = dm.assignments(ss["user"])
+            n_khoa = len({dm.dept(x["dept"])["khoa"] for x in mine})
+            n_here = sum(1 for x in mine if dm.dept(x["dept"])["khoa"] == d["khoa"])
+            if n_khoa > 1 or n_here > 1:
+                s = st.columns(2)
+                if n_here > 1 and s[0].button("Đổi lịch", width="stretch",
+                                              help=f"Chọn lịch khác của {d['khoa']} (Điều dưỡng, Bác sĩ…)"):
+                    ss.pop("dept", None)
+                    ss["khoa_pick"] = d["khoa"]
+                    st.rerun()
+                if n_khoa > 1 and s[1].button("Đổi khoa", width="stretch"):
+                    ss.pop("dept", None)
+                    ss.pop("khoa_pick", None)
+                    st.rerun()
+        if st.button("Đăng xuất", width="stretch"):
             logout(info="Đã đăng xuất.")
             st.rerun()
         st.caption(f"Phiên hết hạn lúc {ss['expires']:%H:%M} · tải lại trang không bị đăng xuất")

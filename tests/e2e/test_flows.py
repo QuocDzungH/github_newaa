@@ -16,15 +16,12 @@ ADMIN_PAGES = ["Các khoa", "Tài khoản", "Gán vai trò", "Sao lưu dữ li�
 
 
 def enter_first_dept(page) -> None:
-    """Đang ở trang chọn khoa: vào khoa đầu tiên (khoa người dùng xếp lịch đứng đầu)."""
+    """Đang ở trang chọn khoa: bước 1 chọn khoa đầu tiên (khoa người dùng xếp lịch đứng đầu),
+    bước 2 vào lịch đầu tiên được phép (Điều dưỡng trước)."""
     if title(page) != "Chọn khoa để làm việc":
         return
-    direct = page.get_by_role("button", name=re.compile(r"^Vào khoa"))
-    if direct.count():
-        direct.first.click()
-    else:                                          # khoa có nhiều chức danh: bước 2 chọn lịch
-        click(page, "Chọn khoa", exact=True)
-        page.get_by_role("button", name=re.compile(r"^Vào lịch")).first.click()
+    click(page, "Chọn khoa", exact=True)
+    page.get_by_role("button", name=re.compile(r"^Vào lịch")).first.click()
     wait_idle(page)
 
 
@@ -44,9 +41,25 @@ def test_wrong_password_shows_error(page):
 
 
 def test_staff_lands_on_my_schedule(page):
-    click(page, "Điều dưỡng NV3", exact=True)
+    click(page, "NV3 · Điều dưỡng", exact=True)
     assert_no_exception(page)
     assert title(page) == "Lịch của tôi"
+
+
+def test_demo_scheduler_khoa_then_schedule(page):
+    """Đăng nhập demo "Xếp lịch" → bước 1 chọn khoa → bước 2 chọn lịch Điều dưỡng / Bác sĩ."""
+    click(page, "Vào với vai trò xếp lịch", exact=True)
+    assert title(page) == "Chọn khoa để làm việc"
+    shoot(page, "02b_xep_lich_chon_khoa")
+    click(page, "Chọn khoa", exact=True)                 # khoa đầu tiên; mọi khoa lâm sàng có 2 lịch
+    assert_no_exception(page)
+    expect(page.get_by_text(re.compile(r"Bước 2/2"))).to_be_visible()
+    expect(page.get_by_role("button", name="Vào lịch Điều dưỡng")).to_be_visible()
+    expect(page.get_by_role("button", name="Vào lịch Bác sĩ")).to_be_visible()
+    shoot(page, "03_chon_lich")
+    click(page, "Vào lịch Bác sĩ", exact=True)
+    assert_no_exception(page)
+    assert title(page) == "Các kỳ lịch"
 
 
 # ------------------------------------ chọn khoa ------------------------------------

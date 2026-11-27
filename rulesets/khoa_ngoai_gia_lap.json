@@ -65,7 +65,9 @@
     "respect_leave": true,
     "keep_prefilled_cells": true,
     "hc_leave_cover": false,
-    "hc_leave_cover_note": "Người khối hành chính (hc_regex) nghỉ (P, M, L...) vào ngày làm việc nào thì khối nội trú phải có ít nhất bấy nhiêu người làm AD ngày đó. Nhóm yêu cầu 19/11/2026, chưa ghi người xác nhận ở khoa."
+    "hc_leave_cover_note": "Người khối hành chính (hc_regex) nghỉ (P, M, L...) vào ngày làm việc nào thì khối nội trú phải có ít nhất bấy nhiêu người làm AD ngày đó. Nhóm yêu cầu 19/11/2026, chưa ghi người xác nhận ở khoa.",
+    "min_week_hours_hard": true,
+    "min_week_hours_hard_note": "Bật (true): mỗi người nội trú đạt tối thiểu hours_target.min_hours_per_week giờ trong mỗi tuần trọn Thứ 2 – Chủ nhật nằm hẳn trong kỳ; dưới mức là lỗi V12. Yêu cầu của nhóm 27/11/2026 (44 giờ/tuần). Tuần có ngày nghỉ không tính giờ (M, L, B, KH, TL, O) hoặc ngày lễ: chưa có ngoại lệ, xử lý sau."
   },
   "tiers": {
     "reserve_slots": [
@@ -93,6 +95,7 @@
     "hours_per_working_day": 8,
     "min_hours": 200,
     "max_hours": 216,
+    "min_hours_per_week": 44,
     "holidays": [],
     "note": "Định mức = (số ngày trong kỳ - Chủ nhật - ngày lễ) x 8 giờ (26 ngày = 208h). Khoảng cho phép 200-216h theo góp ý của khoa 18/11/2026 (thay cho ±12h). Ngày lễ đọc từ file: cột tô tím hồng; holidays ở đây là danh sách thêm (để trống). Cách tính giờ ngày lễ chờ khoa trả lời."
   },

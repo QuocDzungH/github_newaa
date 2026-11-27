@@ -252,19 +252,22 @@ def test_dept_rule_params_override_ruleset(db):
     doc = dm.load_doc(dm.periods("san")[0].id)
     assert dm.svc.rs(doc)["hours_target"]["max_hours_per_week"] == 60    # lịch của khoa dùng điều kiện mới
     assert dm.pref_limit("san") == 3
-    assert dm.dept_rules("nhi")["hours_target"].get("min_hours_per_week") in (None, 0)   # khoa khác không đổi
+    assert dm.dept_rules("nhi")["hours_target"].get("min_hours_per_week") == 44          # khoa khác giữ mặc định
     dm.reset_rule_params("ddt.demo", "san")
     assert dm.dept_ruleset("san")["n_custom"] == 0
 
 
 def test_weekly_hours_warning():
+    """Giờ mỗi tuần: tắt bắt buộc thì dưới mức chỉ là cảnh báo W6; bật (mặc định 44h) thì là lỗi V12."""
     from app import service as svc
-    doc = svc.open_roster("x.xlsx", svc.sample_bytes("lich_tu_xep"),
-                          overrides='{"hours_target": {"min_hours_per_week": 80}}')
-    _, vs = svc.check(doc)
-    assert any(v.rule == "W6" for v in vs)
-    _, vs0 = svc.check(svc.open_roster("x.xlsx", svc.sample_bytes("lich_tu_xep")))
-    assert not any(v.rule == "W6" for v in vs0)
+    soft = '{"hard_rules": {"min_week_hours_hard": false}, "hours_target": {"min_hours_per_week": 80}}'
+    _, vs = svc.check(svc.open_roster("x.xlsx", svc.sample_bytes("lich_tu_xep"), overrides=soft))
+    assert any(v.rule == "W6" for v in vs) and not any(v.rule == "V12" for v in vs)
+    off = '{"hard_rules": {"min_week_hours_hard": false}, "hours_target": {"min_hours_per_week": 0}}'
+    _, vs0 = svc.check(svc.open_roster("x.xlsx", svc.sample_bytes("lich_tu_xep"), overrides=off))
+    assert not any(v.rule in ("W6", "V12") for v in vs0)
+    _, vs1 = svc.check(svc.open_roster("x.xlsx", svc.sample_bytes("lich_tu_xep")))
+    assert any(v.rule == "V12" and "44h" in v.message for v in vs1) and not any(v.rule == "W6" for v in vs1)
 
 
 def test_job_title_units(db):
@@ -281,3 +284,27 @@ def test_job_title_units(db):
     assert dm.dept(did)["label"] == "Khoa Mắt (giả lập) · Bác sĩ"
     with pytest.raises(dm.UserError):
         dm.add_dept("admin.demo", "Khoa Mắt (giả lập)", "bac_si_gia_lap", "BS")
+
+
+def test_demo_khoa_have_nurse_and_doctor_schedules(db):
+    """Mỗi khoa lâm sàng giả lập có lịch Điều dưỡng và Bác sĩ (Điều dưỡng trước); Khoa Dược chỉ có Dược sĩ."""
+    khoa = {d["khoa"] for d in dm.depts()}
+    assert {"Khoa Khám bệnh", "Khoa Dược", "Khoa Hồi sức tích cực", "Khoa Cấp cứu"} <= khoa
+    assert not any("giả lập" in k for k in khoa)
+    for k in khoa - {"Khoa Dược"}:
+        assert [u["chuc_danh"] for u in dm.units_of_khoa(k)] == ["DD", "BS"], k
+    assert [u["chuc_danh"] for u in dm.units_of_khoa("Khoa Dược")] == ["DS"]
+    assert dm.dept_ruleset("khambenh")["unconfirmed"]                        # bộ mẫu, chưa khoa xác nhận
+    # tài khoản demo "Xếp lịch" xếp được mọi lịch
+    assert {a["dept"] for a in dm.assignments(dm.DEMO_SCHEDULER)} == {d["id"] for d in dm.depts()}
+    assert all(a["role"] == dm.XEP for a in dm.assignments(dm.DEMO_SCHEDULER))
+
+
+def test_old_demo_names_are_renamed(db):
+    """Dữ liệu demo bản cũ: tên khoa có "(giả lập)" được bỏ; tên quản trị đã sửa thì giữ."""
+    store.run("UPDATE dept SET name='Khoa Nhi (giả lập)' WHERE id='nhi'")
+    store.run("UPDATE dept_group SET khoa='Khoa Nhi (giả lập)' WHERE dept IN ('nhi', 'nhi_bs')")
+    store.run("UPDATE dept_group SET khoa='Khoa Ngoại A' WHERE dept IN ('ngoai', 'ngoai_bs')")
+    dm._add_demo_depts()
+    assert dm.dept("nhi")["name"] == "Khoa Nhi" and dm.dept("nhi_bs")["khoa"] == "Khoa Nhi"
+    assert dm.dept("ngoai")["khoa"] == "Khoa Ngoại A"

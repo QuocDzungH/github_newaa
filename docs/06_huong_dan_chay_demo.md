@@ -130,7 +130,19 @@ docker compose up -d --build
 
 Lần đầu mất vài phút để tải thư viện. Sau đó mở <http://127.0.0.1:8501>. Lần mở đầu tiên, app tạo dữ liệu giả lập (xếp sẵn 2 kỳ lịch), mất khoảng 20 giây.
 
-- **Tài khoản giả lập**, mật khẩu `demo`: `ddt.demo` (Điều dưỡng trưởng, Khoa Sản và Khoa Nhi), `ddk.demo` (Điều dưỡng trưởng khối: Nội, Ngoại, Hồi sức, Cấp cứu), `tk.demo` (Trưởng khoa), `nv3.demo`, `nv6.demo`, `nv9.demo`, `nv12.demo` (nhân viên), `admin.demo` (quản trị, xem mọi khoa). Màn hình đăng nhập có nút đăng nhập nhanh.
+- **Dùng thử nhanh:** màn hình đăng nhập có khung "Dùng thử bản demo" với 2 vai trò.
+  - **Xếp lịch:** bấm "Vào với vai trò xếp lịch" (tài khoản `xeplich.demo`, xếp được mọi lịch). Sau đó chọn khoa, rồi chọn lịch Điều dưỡng hoặc Bác sĩ (Khoa Dược: Dược sĩ).
+  - **Nhân viên y tế:** bấm một người (NV3, NV6, NV9, NV12 điều dưỡng; BS3 bác sĩ, đều ở Khoa Sản) để vào thẳng "Lịch của tôi".
+  - Nút nhỏ "Đăng nhập quản trị (demo)" ở dưới.
+- **Tài khoản giả lập khác**, mật khẩu `demo`, gõ tên vào ô đăng nhập:
+  - `ddt.demo`: Điều dưỡng trưởng Khoa Sản; xem Khoa Nhi, Khoa Dược.
+  - `ddk.demo`: Điều dưỡng trưởng khối; Nội, Ngoại, Hồi sức tích cực, Cấp cứu, Khám bệnh.
+  - `tk.demo`: Trưởng khoa Sản.
+  - `bs.demo`: Bác sĩ trưởng; Khoa Sản, Khoa Nội, Khoa Khám bệnh.
+  - `ds.demo`: Trưởng khoa Dược.
+  - `admin.demo`: quản trị.
+- **Khoa giả lập:** Sản, Nhi, Nội tổng hợp, Ngoại tổng hợp, Hồi sức tích cực, Cấp cứu, Khám bệnh (mỗi khoa có lịch Điều dưỡng và lịch Bác sĩ), Dược (lịch Dược sĩ).
+- **Quy tắc bắt buộc mới:** mỗi người nội trú tối thiểu 44 giờ trong mỗi tuần trọn Thứ 2 – Chủ nhật của kỳ (lỗi V12). Khoa chỉnh con số hoặc tắt ở trang "Điều kiện xếp lịch". Tuần có ngày nghỉ không tính giờ chưa có ngoại lệ.
 - **Chỉ mở trên máy này:** cổng chỉ gắn vào 127.0.0.1, máy khác trong mạng không vào được.
 - **Dữ liệu** (lịch, yêu cầu, tài khoản) lưu trong volume Docker `sc04-data`, còn nguyên khi tắt/bật lại. Quản trị tải file sao lưu ở trang **Sao lưu dữ liệu**.
 - Tải lại trang (F5) không bị đăng xuất (phiên giữ 8 giờ). Bấm **Đăng xuất** khi dùng chung máy.
@@ -185,7 +197,7 @@ Ghi kết quả từng bước vào bảng ở **mục 4**. Các lệnh bên dư
 Mong đợi:
 
 - Dòng đầu là `[FEASIBLE]` hoặc `[OPTIMAL]`.
-- Có dòng `Validator độc lập: đạt 10/10 quy tắc bắt buộc`.
+- Có dòng `Validator độc lập: đạt 11/11 quy tắc bắt buộc`.
 - Máy chạy khoảng 20 giây.
 
 **2b. Thiếu người**
@@ -224,7 +236,7 @@ Mở `data/synthetic/ket_qua_binh_thuong.xlsx` và kiểm tra:
 - [ ] Mỗi Chủ nhật có ít nhất 1 người nội trú làm AD; số ca CN của mỗi người chênh nhau không quá 1–2.
 - [ ] Màu như file mẫu: cả cột Chủ nhật xanh lá, ô P tím, ô CN xanh dương, ô AD của khối nội trú xanh nhạt. Gõ `P` vào một ô bất kỳ trong Excel: ô tự đổi sang tím (màu theo quy tắc định dạng có điều kiện, không tô cứng).
 - [ ] Ngày HC5 nghỉ (12/12, 14/12): khối nội trú có ít nhất 1 người làm AD bù.
-- [ ] Sheet `Kiem_tra` ghi "Quy tắc bắt buộc đạt: 10/10" và dòng "Lịch này là bản NHÁP…".
+- [ ] Sheet `Kiem_tra` ghi "Quy tắc bắt buộc đạt: 11/11" và dòng "Lịch này là bản NHÁP…".
 - [ ] Sheet `Thong_ke` có tổng giờ, ca N, ca CN và số Chủ nhật đi làm của từng người.
 
 Đóng Excel trước khi chạy lại lệnh ở bước 2. Excel đang mở file thì công cụ không ghi đè được.
@@ -247,19 +259,20 @@ Bảng lịch trên màn hình dùng như Excel: bấm chọn ô rồi gõ mã c
 | 4.1 | Mở trang khi chưa mở lịch | Tiêu đề "Xếp lịch trực điều dưỡng – Khoa Sản"; thanh nút trên cùng (Xếp lịch và Tải file Excel bị mờ vì chưa có lịch); ô thông báo "Chưa có lịch"; nút **➕ Tạo lịch Tháng …** ghi tên tháng sau |
 | 4.2 | Thanh bên: chọn kịch bản "Bình thường", bấm **📂 Mở kịch bản này** | Hiện bảng lịch tháng 12: đủ 3 khối Phòng khám/hành chính (HCT, HC), Nội trú, Bên ngoài (OUT1–OUT5); màu như file mẫu (cả cột Chủ nhật xanh lá, ô P tím, dòng ngăn khối xanh đậm) |
 | 4.3 | Bấm một ô trống của NV3, gõ `p` rồi Enter. Sau đó gõ `xx` vào ô khác | Ô hiện `P` và tô tím ngay; cột "Tổng số giờ" của NV3 tăng 8h. Mã `XX` bị từ chối, có dòng báo đỏ |
-| 4.4 | Bấm **▶️ Xếp lịch giúp tôi** | Sau khoảng 20 giây: ô xanh "Đã xếp xong … đạt 10/10 quy tắc bắt buộc"; ô `P` vừa gõ giữ nguyên; dòng D, N cuối bảng đều 4; mỗi cột Chủ nhật có ít nhất 1 ô AD (xanh lá nhạt) ở khối nội trú |
+| 4.4 | Bấm **▶️ Xếp lịch giúp tôi** | Sau khoảng 20 giây: ô xanh "Đã xếp xong … đạt 11/11 quy tắc bắt buộc"; ô `P` vừa gõ giữ nguyên; dòng D, N cuối bảng đều 4; mỗi cột Chủ nhật có ít nhất 1 ô AD (xanh lá nhạt) ở khối nội trú |
 | 4.5 | Xem 2 ngày HC5 nghỉ (12/12, 14/12) | Mỗi ngày có ít nhất 1 người nội trú làm AD bù |
 | 4.6 | Gõ `D` vào ô ngay sau một ca N của ai đó | Ô có góc đỏ, rê chuột thấy lỗi "Sau ca N…"; chỉ số giảm (ví dụ 8/10); tab **✅ Kiểm tra quy tắc** liệt kê lỗi. Bấm Ctrl+Z: lỗi mất |
 | 4.7 | Bấm **⬇️ Tải file Excel** | Tải về file đúng mẫu, có cả phần vừa sửa và 2 sheet Kiem_tra, Thong_ke (như bước 3) |
 | 4.8 | Bấm **➕ Tạo lịch Tháng 1/2027** | Lịch 26/12–25/01 (31 ngày): dòng hành chính đã điền AD, 1/2 theo tuần, dòng nội trú trống, 2 cột xám "tháng trước". Có nút "↩ Quay lại lịch Tháng 12/2026" |
-| 4.9 | Ở lịch tháng 1, bấm **▶️ Xếp lịch giúp tôi** | Đạt 10/10; người trực N ngày 25/12 không đi làm ngày 26/12 (để trống hoặc CN) |
+| 4.9 | Ở lịch tháng 1, bấm **▶️ Xếp lịch giúp tôi** | Đạt 11/11; người trực N ngày 25/12 không đi làm ngày 26/12 (để trống hoặc CN) |
 | 4.10 | Thanh bên: chọn "Thiếu người", mở, xếp lịch | Ô đỏ "Không xếp được lịch", có lý do theo ngày 11/12; bảng giữ nguyên |
 | 4.11 | Thanh bên: chọn "Lịch đã xếp tay, có lỗi", mở | Chỉ số "6/10"; ô lỗi có góc đỏ; tab Kiểm tra liệt kê 4 loại lỗi như bước 2c |
 | 4.12 | **Dữ liệu sai:** mở file mẫu "Bình thường" trong Excel, gõ `XX` vào một ô trống của NV3, lưu, rồi tải lên | Ô đỏ "Dữ liệu đầu vào không hợp lệ", chỉ đúng ô và mã `XX` |
 | 4.13 | **Thao tác như Excel:** bấm tiêu đề ngày 29 (chọn cả cột), Shift+bấm ngày 02 (chọn nhiều cột); bấm mã `NV1` (chọn cả dòng); gõ `D` và `N` vào 2 ô liền nhau, chọn 2 ô đó rồi kéo ô vuông nhỏ ở góc sang phải 4 ô; chép một ô `P`, chọn vùng 2×2, Ctrl+V | Dòng trạng thái ghi "cả cột ngày …", "cả dòng NV1 (cọc 2)"; kéo điền ra D, N, D, N…; dán 1 ô điền cả 4 ô. Ctrl+Z hoàn tác từng bước |
 | 4.14 | **Ngày lễ:** mở file mẫu "Bình thường" trong Excel, tô tím hồng cả cột ngày 02/12 (ví dụ màu `E59EDD`), lưu, tải lên rồi xếp lịch | Dòng chú thích "Ngày lễ (cột tô tím hồng trong file): 02/12"; tiêu đề cột 02 tím hồng; sau khi xếp, ngày 02/12 có ít nhất 1 người nội trú làm AD; tải file Excel về thì cột vẫn tím hồng |
-| 4.15 | **Nguyện vọng ca:** đăng nhập "Điều dưỡng NV3" → Yêu cầu của tôi → tab **Nguyện vọng ca**, chọn kỳ Nháp, gửi "Muốn nghỉ" cho một ngày. Đăng xuất, vào "Điều dưỡng trưởng" → Các kỳ lịch → mở kỳ Nháp → **Xếp lịch giúp tôi** | Nhân viên thấy "Đã gửi 1/6", trạng thái "Chờ xếp lịch"; gửi quá 6 hoặc gửi cho kỳ đã chốt thì báo lỗi rõ ràng. Người xếp lịch thấy khung "Nguyện vọng ca của nhân viên: đáp ứng x/y"; sau khi xếp, ngày đó NV3 không có ca (trừ khi quy tắc bắt buộc không cho) |
-| 4.16 | **Chọn khoa rồi chức danh:** đăng nhập "Trưởng khoa Sản" → **Chọn khoa** ở thẻ Khoa Sản | Bước 2/2 hiện 2 thẻ **Bác sĩ** và **Điều dưỡng**; "Vào lịch Bác sĩ" mở lịch bác sĩ (mã LeadBS, BS), thanh bên ghi "Khoa Sản · Bác sĩ". "Dược sĩ trưởng" vào thẳng lịch Khoa Dược |
+| 4.15 | **Nguyện vọng ca:** đăng nhập nhanh "NV3 · Điều dưỡng" → Yêu cầu của tôi → tab **Nguyện vọng ca**, chọn kỳ Nháp, gửi "Muốn nghỉ" cho một ngày. Đăng xuất, đăng nhập `ddt.demo` → Chọn khoa: Khoa Sản → Vào lịch Điều dưỡng → Các kỳ lịch → mở kỳ Nháp → **Xếp lịch giúp tôi** | Nhân viên thấy "Đã gửi 1/6", trạng thái "Chờ xếp lịch"; gửi quá 6 hoặc gửi cho kỳ đã chốt thì báo lỗi rõ ràng. Người xếp lịch thấy khung "Nguyện vọng ca của nhân viên: đáp ứng x/y"; sau khi xếp, ngày đó NV3 không có ca (trừ khi quy tắc bắt buộc không cho) |
+| 4.16 | **Chọn khoa rồi chọn lịch:** bấm **Vào với vai trò xếp lịch** → **Chọn khoa** ở thẻ Khoa Sản. Quay lại, chọn Khoa Dược. Đăng nhập `ddk.demo`, chọn Khoa Khám bệnh | Bước 1/2 liệt kê 8 khoa, tên không còn chữ "(giả lập)". Bước 2/2 của Khoa Sản hiện 2 thẻ **Điều dưỡng** (trái) và **Bác sĩ**; "Vào lịch Bác sĩ" mở lịch bác sĩ (mã LeadBS, BS), thanh bên ghi "Khoa Sản · lịch Bác sĩ" và có nút **Đổi lịch**. Khoa Dược chỉ có thẻ **Dược sĩ**. Với `ddk.demo`, Khoa Khám bệnh: Điều dưỡng bấm được, Bác sĩ hiện mờ "Chưa có quyền" |
+| 4.17 | **Tối thiểu 44 giờ mỗi tuần:** mở kỳ Nháp Khoa Sản, **Xếp lịch giúp tôi**; sau đó gõ `M` cho một người cả một tuần T2–CN rồi xếp lại | Lần đầu: đạt 11/11 quy tắc, không ai dưới 44h trong tuần trọn. Lần sau: máy báo không xếp được và chỉ đúng người, tuần đó ("xếp kín … cũng chỉ được … giờ, cần tối thiểu 44 giờ"). Ở trang **Điều kiện xếp lịch**, tắt "Giờ tối thiểu mỗi tuần là bắt buộc" thì xếp được, chỉ còn cảnh báo W6 |
 | 4.17 | **Điều kiện xếp lịch:** vào lịch Điều dưỡng Khoa Sản → menu **Điều kiện xếp lịch**, đặt "Giờ tối thiểu mỗi tuần" = 48, Lưu; mở kỳ Nháp, Xếp lịch | Thông báo "đang chỉnh 1 điều kiện"; thanh bên ghi "khoa chỉnh 1 điều kiện"; sau khi xếp có cảnh báo W6 cho người dưới 48h/tuần. Đặt tối thiểu > tối đa thì báo lỗi. "Khôi phục toàn bộ về bộ gốc" đưa về như cũ |
 | 4.18 | **Nghỉ đột xuất / đổi trực:** Điều chỉnh sau chốt → tab **Nghỉ đột xuất / đổi trực** → "Hai nhân viên đổi trực cho nhau", chọn người A, ca của A, người B | Danh sách người B chỉ gồm người rảnh hoặc làm AD hôm đó; hiện **Bảng nhân viên đổi trực** (ai, ngày, ca trước/sau, giờ kỳ này trước → sau) và phần xem trước trước khi áp dụng |
 | 4.19 | **Giữ đăng nhập:** đăng nhập, mở một trang bất kỳ, bấm F5. Sau đó bấm Đăng xuất rồi F5 | Lần đầu vẫn đăng nhập, vào lại đúng khoa. Sau khi đăng xuất, F5 ra trang đăng nhập |

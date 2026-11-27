@@ -15,7 +15,7 @@ from app import domain as dm
 from app import service as svc
 from app import store
 from roster_core.fairness import staff_stats
-from roster_core.models import Staff
+from roster_core.models import INPATIENT, Staff
 from roster_core.validator import LOI, _tiers_fit, summary
 
 
@@ -332,14 +332,41 @@ def test_min_hours_hard_rule():
     doc = svc.open_roster("x.xlsx", svc.sample_bytes("lich_tu_xep"), overrides=ov)
     _, vs = svc.check(doc)
     assert any(v.rule == "V11" for v in vs) and not any(v.rule == "W1" for v in vs)
-    assert summary(vs, svc.rs(doc).data)[1] == 11
+    assert summary(vs, svc.rs(doc).data)[1] == 12                          # 10 + V11 + V12 (44h/tuần)
     plain = svc.open_roster("x.xlsx", svc.sample_bytes("lich_tu_xep"))
     _, vs0 = svc.check(plain)
-    assert not any(v.rule == "V11" for v in vs0) and summary(vs0, svc.rs(plain).data)[1] == 10
+    assert not any(v.rule == "V11" for v in vs0) and summary(vs0, svc.rs(plain).data)[1] == 11
     base = svc.open_roster("x.xlsx", svc.sample_bytes("binh_thuong"), overrides=ov)
     row = {r.code: k for k, r in enumerate(base.raw.rows)}["NV3"]
     out = svc.solve_doc(svc.with_edits(base, {"cells": {f"{row}|{d}": ["M", 1] for d in range(14)}}), 5)
     assert out.doc is None and any("NV3" in m and "tối thiểu" in m for m in out.result.explanations)
+
+
+# --- Giờ tối thiểu mỗi tuần bắt buộc (44h, V12) -----------------------------------------------------
+
+def test_min_week_hours_hard_rule():
+    base = svc.open_roster("x.xlsx", svc.sample_bytes("binh_thuong"))
+    problem, _ = svc.check(base)
+    assert problem.min_week_hours_hard() and problem.week_hours_range()[0] == 44 and problem.full_weeks()
+    out = svc.solve_doc(base, 10)
+    assert out.doc is not None and not any(v.rule == "V12" for v in out.violations)
+    assert summary(out.violations, svc.rs(out.doc).data)[:2] == (11, 11)   # đạt 11/11, có V12
+    # Máy xếp: mọi người nội trú đạt >= 44h trong từng tuần trọn T2–CN
+    p2, _ = svc.check(out.doc)
+    for s in (x for x in p2.staff if x.kind == INPATIENT):
+        for days in p2.full_weeks():
+            assert sum(p2.ruleset.hours_of(out.doc.grid.get((s.code, d))) for d in days) >= 44, (s.code, days[0])
+    # Nghỉ không tính giờ (M) cả một tuần trọn: không xếp được, lý do chỉ đúng người và tuần
+    wk = p2.full_weeks()[0]
+    row = {r.code: k for k, r in enumerate(base.raw.rows)}["NV3"]
+    out2 = svc.solve_doc(svc.with_edits(base, {"cells": {f"{row}|{d}": ["M", 1] for d in wk}}), 5)
+    assert out2.doc is None
+    assert any("NV3 tuần" in m and "44 giờ" in m for m in out2.result.explanations)
+    # Khoa tắt bắt buộc: lịch đó chỉ còn cảnh báo W6
+    soft = svc.open_roster("x.xlsx", svc.sample_bytes("binh_thuong"),
+                           overrides='{"hard_rules": {"min_week_hours_hard": false}}')
+    out3 = svc.solve_doc(svc.with_edits(soft, {"cells": {f"{row}|{d}": ["M", 1] for d in wk}}), 5)
+    assert out3.doc is not None and not any(v.rule == "V12" for v in out3.violations)
 
 
 # --- Xuất CSV, sao lưu -------------------------------------------------------------------------------
