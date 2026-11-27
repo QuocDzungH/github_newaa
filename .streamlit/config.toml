@@ -10,6 +10,6 @@ textColor = "#1f2328"
 gatherUsageStats = false
 
 [server]
-address = "127.0.0.1"
+# Không đặt address ở đây để chạy được trên Streamlit Cloud; app/run.* tự giới hạn 127.0.0.1 khi chạy trên máy.
 maxUploadSize = 5
 enableXsrfProtection = true
