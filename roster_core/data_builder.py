@@ -31,6 +31,8 @@ class RawRoster:
     history_days: list[date] = field(default_factory=list)
     # Ngày lễ: cột ngày được tô tím hồng trong file
     holidays: list[date] = field(default_factory=list)
+    # Ô ghi N có tô xanh trong file: người trực CN bị gọi vào làm ca N (cách khoa đánh dấu trên Excel)
+    called_in: list[tuple[str, int]] = field(default_factory=list)
 
 
 def col_letter(col: int) -> str:
@@ -42,8 +44,11 @@ def col_letter(col: int) -> str:
 
 
 def build_problem(raw: RawRoster, ruleset: Ruleset,
-                  blocked: set[tuple[str, int]] | None = None) -> Problem:
-    """blocked: ô người dùng đã xóa trên màn hình, khi xếp lại phải để trống."""
+                  blocked: set[tuple[str, int]] | None = None,
+                  called_in: set[tuple[str, int]] | None = None) -> Problem:
+    """blocked: ô người dùng đã xóa trên màn hình, khi xếp lại phải để trống.
+    called_in: ô người trực CN bị gọi vào làm N (thêm vào các ô đọc được từ file); chỉ giữ ô của
+    điều dưỡng nội trú đang ghi N."""
     errors: list[str] = []
 
     if not raw.days:
@@ -107,7 +112,10 @@ def build_problem(raw: RawRoster, ruleset: Ruleset,
 
     if errors:
         raise InputError(errors)
+    inpatient_codes = {s.code for s in inpatient}
+    calls = {(c, d) for c, d in set(raw.called_in) | set(called_in or ())
+             if c in inpatient_codes and prefilled.get((c, d)) == "N"}
     return Problem(days=raw.days, staff=staff, prefilled=prefilled, ruleset=ruleset,
                    day_columns=raw.day_columns, date_row=raw.date_row, history=history,
                    blocked={k for k in (blocked or set()) if k not in prefilled},
-                   holidays=set(raw.holidays) & set(raw.days))
+                   holidays=set(raw.holidays) & set(raw.days), called_in=calls)

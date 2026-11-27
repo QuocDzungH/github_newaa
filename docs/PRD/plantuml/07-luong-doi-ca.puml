@@ -1,0 +1,24 @@
+@startuml
+skinparam defaultFontName Arial
+skinparam defaultFontSize 15
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 180
+skinparam padding 4
+hide footbox
+' Trạng thái yêu cầu đổi hoặc nhường ca
+hide empty description
+state "Chờ đồng nghiệp\nwait_peer" as Peer
+state "Chờ người xếp lịch\nwait_mgr" as Mgr
+state "Đã từ chối\nrejected" as Reject
+state "Đã rút\nwithdrawn" as Withdrawn
+state "Đã duyệt\napproved" as Approved
+[*] -down-> Peer : Gửi từ ca D/N hợp lệ
+Peer -down-> Mgr : Đồng nghiệp đồng ý
+Peer --> Reject : Đồng nghiệp từ chối
+Peer --> Withdrawn : Người gửi rút
+Mgr --> Withdrawn : Người gửi rút
+Mgr --> Reject : Người xếp lịch từ chối
+Mgr -down-> Approved : Duyệt và áp dụng lên lịch đã chốt\nXác nhận nếu có lỗi mới
+@enduml

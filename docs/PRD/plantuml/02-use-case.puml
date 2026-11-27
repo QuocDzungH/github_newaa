@@ -1,0 +1,27 @@
+@startuml
+skinparam defaultFontName Arial
+skinparam defaultFontSize 15
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 180
+skinparam padding 4
+hide footbox
+' Tác nhân và nhóm chức năng
+left to right direction
+skinparam packageStyle rectangle
+actor "Người xếp lịch" as Scheduler
+actor "Nhân viên" as Staff
+actor "Quản trị" as Admin
+actor "Người dùng CLI" as Operator
+rectangle "SC-04" {
+  usecase "Lập kỳ, xếp hoặc sửa, kiểm tra, chốt\nDuyệt nghỉ và điều chỉnh sau chốt\nQuản lý nhân sự và giờ thừa" as Plan
+  usecase "Xem lịch đã chốt và giờ, phép của mình\nGửi yêu cầu nghỉ, nguyện vọng, đổi ca" as View
+  usecase "Quản lý khoa, tài khoản và vai trò\nSao lưu, khôi phục và đặt lại demo" as Manage
+  usecase "Xếp hoặc kiểm tra tệp Excel" as Cli
+}
+Scheduler --> Plan
+Staff --> View
+Admin --> Manage
+Operator --> Cli
+@enduml

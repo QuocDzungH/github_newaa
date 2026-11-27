@@ -1,0 +1,21 @@
+@startuml
+skinparam defaultFontName Arial
+skinparam defaultFontSize 15
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 180
+skinparam padding 4
+hide footbox
+' Vòng đời kỳ lịch trên giao diện web
+hide empty description
+state "Nháp" as Draft
+state "Đã chốt" as Locked
+Draft : Nhân viên chưa thấy kỳ
+Locked : Nhân viên có thể xem kỳ
+[*] --> Draft : Tạo kỳ hợp lệ
+Draft --> Draft : Lưu thay đổi
+Draft -down-> Locked : Chốt\nKiểm tra và xác nhận nếu còn lỗi
+Locked -up-> Draft : Mở lại chốt\nCó lý do và ghi nhật ký
+Locked --> Locked : Điều chỉnh sau chốt\nXem trước và ghi thay đổi
+@enduml

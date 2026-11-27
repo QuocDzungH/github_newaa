@@ -132,8 +132,9 @@ Lần đầu mất vài phút để tải thư viện. Sau đó mở <http://127
 
 - **Tài khoản giả lập**, mật khẩu `demo`: `ddt.demo` (Điều dưỡng trưởng, Khoa Sản và Khoa Nhi), `ddk.demo` (Điều dưỡng trưởng khối: Nội, Ngoại, Hồi sức, Cấp cứu), `tk.demo` (Trưởng khoa), `nv3.demo`, `nv6.demo`, `nv9.demo`, `nv12.demo` (nhân viên), `admin.demo` (quản trị, xem mọi khoa). Màn hình đăng nhập có nút đăng nhập nhanh.
 - **Chỉ mở trên máy này:** cổng chỉ gắn vào 127.0.0.1, máy khác trong mạng không vào được.
-- **Dữ liệu** (lịch, yêu cầu, tài khoản) lưu trong volume Docker `sc04-data`, còn nguyên khi tắt/bật lại.
-- Tải lại trang (F5) sẽ đăng xuất: đăng nhập lại là được.
+- **Dữ liệu** (lịch, yêu cầu, tài khoản) lưu trong volume Docker `sc04-data`, còn nguyên khi tắt/bật lại. Quản trị tải file sao lưu ở trang **Sao lưu dữ liệu**.
+- Tải lại trang (F5) không bị đăng xuất (phiên giữ 8 giờ). Bấm **Đăng xuất** khi dùng chung máy.
+- Buổi thử với người dùng: chạy với `SC04_HIDE_DEMO_LOGIN=1` (Docker: thêm `environment: [SC04_HIDE_DEMO_LOGIN=1]` cho service `app`) để ẩn nút đăng nhập nhanh.
 
 | Việc | Lệnh |
 | :-- | :-- |
@@ -171,7 +172,7 @@ Ghi kết quả từng bước vào bảng ở **mục 4**. Các lệnh bên dư
 .venv/bin/python -m pytest -q
 ```
 
-**Mong đợi:** dòng cuối là `46 passed`. Mất khoảng 1–1,5 phút. Nếu Windows báo `PermissionError` ở thư mục `pytest-of-...`, chạy thêm `--basetemp .pytest_tmp`.
+**Mong đợi:** dòng cuối là `98 passed`. Mất khoảng 4–5 phút. Nếu Windows báo `PermissionError` ở thư mục `pytest-of-...`, chạy thêm `--basetemp .pytest_tmp`.
 
 ### Bước 2. Chạy bằng dòng lệnh (3 kịch bản)
 
@@ -261,6 +262,16 @@ Bảng lịch trên màn hình dùng như Excel: bấm chọn ô rồi gõ mã c
 | 4.16 | **Chọn khoa rồi chức danh:** đăng nhập "Trưởng khoa Sản" → **Chọn khoa** ở thẻ Khoa Sản | Bước 2/2 hiện 2 thẻ **Bác sĩ** và **Điều dưỡng**; "Vào lịch Bác sĩ" mở lịch bác sĩ (mã LeadBS, BS), thanh bên ghi "Khoa Sản · Bác sĩ". "Dược sĩ trưởng" vào thẳng lịch Khoa Dược |
 | 4.17 | **Điều kiện xếp lịch:** vào lịch Điều dưỡng Khoa Sản → menu **Điều kiện xếp lịch**, đặt "Giờ tối thiểu mỗi tuần" = 48, Lưu; mở kỳ Nháp, Xếp lịch | Thông báo "đang chỉnh 1 điều kiện"; thanh bên ghi "khoa chỉnh 1 điều kiện"; sau khi xếp có cảnh báo W6 cho người dưới 48h/tuần. Đặt tối thiểu > tối đa thì báo lỗi. "Khôi phục toàn bộ về bộ gốc" đưa về như cũ |
 | 4.18 | **Nghỉ đột xuất / đổi trực:** Điều chỉnh sau chốt → tab **Nghỉ đột xuất / đổi trực** → "Hai nhân viên đổi trực cho nhau", chọn người A, ca của A, người B | Danh sách người B chỉ gồm người rảnh hoặc làm AD hôm đó; hiện **Bảng nhân viên đổi trực** (ai, ngày, ca trước/sau, giờ kỳ này trước → sau) và phần xem trước trước khi áp dụng |
+| 4.19 | **Giữ đăng nhập:** đăng nhập, mở một trang bất kỳ, bấm F5. Sau đó bấm Đăng xuất rồi F5 | Lần đầu vẫn đăng nhập, vào lại đúng khoa. Sau khi đăng xuất, F5 ra trang đăng nhập |
+| 4.20 | **Đổi mật khẩu:** menu **Tài khoản của tôi**, đổi mật khẩu (thử mật khẩu ngắn, mật khẩu chứa tên đăng nhập) | Mật khẩu yếu bị từ chối, có câu nói rõ lý do. Đổi xong, đăng nhập bằng mật khẩu cũ bị từ chối. Sai 5 lần: khóa 15 phút |
+| 4.21 | **Hai người cùng sửa:** mở 2 trình duyệt (hoặc 1 cửa sổ ẩn danh), đăng nhập "Điều dưỡng trưởng" và "Trưởng khoa Sản", cùng mở kỳ Nháp. Bên A sửa vài ô rồi Lưu nháp; bên B sửa ô khác rồi Lưu nháp | Bên B thấy cảnh báo "Kỳ này vừa được … lưu lúc …", các ô B đang sửa vẫn còn; ô cả hai cùng sửa được liệt kê. B bấm Lưu nháp lần nữa: lưu được, thay đổi của A vẫn còn |
+| 4.22 | **Nhân sự:** menu **Nhân sự**, kỳ Nháp → tab "Thêm người", loại "Nội trú · thành viên tua", mã gợi ý NV13, thêm sau NV12. Rồi tab "Sửa một người": ↑ ↓, đổi chức danh, nhập năm vào làm, bỏ NV13 | NV13 vào tua 4, cọc 5; lịch của người khác giữ nguyên; mã sai loại (vd. XYZ1) bị từ chối, có gợi ý mã đúng. Kỳ đã chốt không sửa được. Tạo kỳ mới thì kỳ đó có danh sách mới |
+| 4.23 | **Ngày lễ, ngày sự kiện:** **Điều kiện xếp lịch** → thêm một ngày lễ và một ngày sự kiện 5D + 5N trong kỳ Nháp; mở kỳ Nháp, Xếp lịch. Thêm ngày sự kiện cho một ngày sắp tới của kỳ đã chốt → **Điều chỉnh sau chốt** → tab **Ngày sự kiện** | Kỳ Nháp: cột ngày lễ tô tím hồng, định mức giảm 8 giờ; ngày sự kiện có đúng 5 người mỗi tua, đạt mọi quy tắc. Kỳ đã chốt: tab báo thiếu người, gợi ý người bổ sung; áp dụng xong hết lỗi V1 |
+| 4.24 | **CN bị gọi vào:** **Điều chỉnh sau chốt** → tab **CN bị gọi vào trực**, chọn hôm nay, bấm ghi nhận | Ô CN thành N, có viền xanh trên bảng; vẫn đủ 1 CN và 4 N của tua (không báo lỗi V1, V6); tab Thống kê có cột "CN bị gọi vào"; tải Excel thấy ô N tô xanh; "Bỏ ghi nhận" đưa về CN |
+| 4.25 | **Giờ thừa, nghỉ bù:** trang **Giờ thừa, nghỉ bù**: nhập số dư đầu cho một người, thêm điều chỉnh tay (thử bỏ trống lý do); bật "Tính cả kỳ Nháp". Tải Excel một kỳ | Số dư các kỳ đổi theo; thiếu lý do thì bị từ chối; file Excel có sheet `Ghi_no`. Đổi một ngày P thành NB: số dư giảm 8 giờ |
+| 4.26 | **Phép năm:** nhân viên NV3 → **Yêu cầu của tôi** → tab Xin nghỉ; người xếp lịch → **Yêu cầu nghỉ chờ duyệt** | Thấy "Phép năm 2026: được 12 ngày …, còn …"; duyệt đơn P vượt số ngày còn lại thì có cảnh báo "Vượt phép năm" |
+| 4.27 | **Sao lưu:** đăng nhập "Quản trị" → **Sao lưu dữ liệu**: tải file sao lưu; sửa một thứ (vd. thêm khoa); khôi phục từ file vừa tải | Sau khôi phục phải đăng nhập lại; khoa vừa thêm không còn; mục "Bản tự sao lưu" có bản trước khi khôi phục |
+| 4.28 | **CSV:** **Nhập / xuất Excel** → "Tải bảng dài (.csv)", mở bằng Excel | Mỗi dòng một người một ngày, tiếng Việt hiển thị đúng; có cột mã ca, giờ, nghỉ, ngày lễ, ghi chú |
 
 ### Bước 5. Đo thời gian (Duyên)
 
@@ -279,12 +290,12 @@ Sao chép bảng này vào kênh nội bộ của nhóm. Không đính kèm dữ
 | Bước | Đạt / Không đạt | Ghi chú (nếu không đạt: lỗi gì, thông báo lỗi) |
 | :-- | :-- | :-- |
 | Hệ điều hành, phiên bản Python | | ví dụ Windows 11, Python 3.12.7 |
-| 1. Test tự động (46 passed) | | |
+| 1. Test tự động (98 passed) | | |
 | 2a. Xếp lịch bình thường | | thời gian máy chạy: ... giây |
 | 2b. Thiếu người | | |
 | 2c. Kiểm tra lịch xếp tay | | |
 | 3. File Excel kết quả | | |
-| 4.1 – 4.12 Màn hình web | | ghi số bước không đạt |
+| 4.1 – 4.28 Màn hình web | | ghi số bước không đạt |
 | 5. Xếp tay: thời gian / số lỗi | | ... phút / ... lỗi |
 | 5. Dùng công cụ: thời gian | | ... phút |
 | Góp ý về giao diện, câu chữ | | |

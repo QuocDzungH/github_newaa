@@ -1,9 +1,9 @@
 # ĐIỀU KIỆN XẾP LỊCH TRỰC
 
-- **Cập nhật:** 22/11/2026 (đồng bộ với code và ruleset, kèm phần làm rõ góp ý ngày 21/11)
+- **Cập nhật:** 27/11/2026 (thêm K5, K6, K8–K12 dạng tùy chọn có nhãn giả định; trước đó 22/11/2026)
 - **Vai trò:** đây là file **duy nhất** mô tả các điều kiện xếp lịch trực bằng chữ. README và các tài liệu khác chỉ trỏ về đây.
-- **Nguồn tham số:** [`rulesets/khoa_san_dieu_duong.json`](../rulesets/khoa_san_dieu_duong.json) (version 2). Mọi con số dưới đây lấy từ file này. Sửa JSON thì sửa file này trong cùng commit.
-- **Code dùng các điều kiện:** bộ xếp lịch [`roster_core/constraints.py`](../roster_core/constraints.py) (quy tắc bắt buộc) và [`roster_core/objective.py`](../roster_core/objective.py) (quy tắc nên có); bộ kiểm tra độc lập [`roster_core/validator.py`](../roster_core/validator.py) (mã V1–V10, cảnh báo W1, W2, W5).
+- **Nguồn tham số:** [`rulesets/khoa_san_dieu_duong.json`](../rulesets/khoa_san_dieu_duong.json) (version 2). Mọi con số dưới đây lấy từ file này. Sửa JSON thì sửa file này trong cùng commit. Người xếp lịch còn chỉnh một số điều kiện trên màn hình **Điều kiện xếp lịch** (lưu trong CSDL, đè lên JSON cho riêng khoa đó, không sửa file).
+- **Code dùng các điều kiện:** bộ xếp lịch [`roster_core/constraints.py`](../roster_core/constraints.py) (quy tắc bắt buộc) và [`roster_core/objective.py`](../roster_core/objective.py) (quy tắc nên có); bộ kiểm tra độc lập [`roster_core/validator.py`](../roster_core/validator.py) (mã V1–V11, cảnh báo W1, W2, W5, W6). Khi đếm "đạt x/y quy tắc bắt buộc", máy chỉ đếm quy tắc khoa đang bật (`active_rules`); quy tắc tắt hiện "Không áp dụng".
 
 ### Ký hiệu trạng thái
 
@@ -90,15 +90,16 @@ Lịch vi phạm một quy tắc trong bảng này bị coi là **không hợp l
 | Mã | Quy tắc | Tham số JSON | Kiểm tra | Nguồn |
 | :-- | :-- | :-- | :-- | :-- |
 | B1 | Mỗi ô chỉ một mã, và phải là mã hợp lệ (mục 2) | `shift_hours`, `leave_codes` | V8 | 📄 |
-| B2 | Mỗi ngày, kể cả Chủ nhật và ngày lễ, có đúng **4 người tua D** và **4 người tua N** | `coverage.D_per_day`, `N_per_day` | V1 | 📄, 🏥 |
+| B2 | Mỗi ngày, kể cả Chủ nhật và ngày lễ, có đúng **4 người tua D** và **4 người tua N**. **Ngày sự kiện** (khoa nhập trên màn hình) cần đúng số người khoa đặt, không ít hơn ngày thường; người vượt 4 chỗ cọc là **người bổ sung** | `coverage.D_per_day`, `N_per_day`; `events` (CSDL) | V1 | 📄, 🏥 (ngày sự kiện: K6, làm 27/11 ⚠️) |
 | B3 | Mỗi tua D và tua N có ít nhất **1 người đứng đầu**: LeadDD, hoặc NV10 | `coverage.lead_per_shift`, `lead_substitutes` | V2 | 📄 |
-| B4 | Mỗi ngày đúng **1 người CN**, lấy từ nội trú; người CN không làm ca khác hôm đó | `coverage.CN_per_day` | V6 | 📄, 🏥 |
+| B4 | Mỗi ngày đúng **1 người CN**, lấy từ nội trú; người CN không làm ca khác hôm đó. **CN bị gọi vào** (ô N tô xanh): vẫn là người CN của ngày, làm thêm ngoài tua N (không tính vào 4 người tua N, không xét cọc), tính giờ như ca N, vẫn theo B5 | `coverage.CN_per_day`; ô CN bị gọi (CSDL, hoặc ô N tô xanh trong file) | V6 | 📄, 🏥 (CN bị gọi: K8, làm 27/11 ⚠️ màu) |
 | B5 | Sau ca N, hôm sau **nghỉ ban ngày**: không D, không AD. Được trực tiếp **N** hoặc **CN** đêm hôm sau, nên **2 ca N liên tiếp được phép**. Áp dụng cả qua ranh giới tháng: N ngày 25 thì ngày 26 không D, AD (máy đọc sheet `Thang_truoc`) | `hard_rules.rest_after_N` | V3 | 📄, 🏥 (K1, làm 22/11) |
 | B6 | Giữ nguyên **ngày nghỉ đã đăng ký** và **mọi ô đã điền sẵn**; giữ nguyên các dòng hành chính | `hard_rules.keep_prefilled_cells` | V4 (ngày nghỉ), V5 (ô khác) | ✅ R5 |
 | B7 | **Chủ nhật và ngày lễ có tối thiểu 1 điều dưỡng nội trú làm AD.** Có thể thêm người: máy chỉ thêm cho người đang dưới 200 giờ; người dùng tự thêm được | `hard_rules.inpatient_AD_on_sunday_holiday` = 1 | V7 | 🏥 |
 | B8 | Người dự phòng chỉ nhận tua D hoặc N | `reserve_regex` | V8 | 📄 |
 | B9 | Người hành chính (HCT, HC) nghỉ vào ngày làm việc nào thì khối nội trú có ít nhất bấy nhiêu người làm AD ngày đó | `hard_rules.hc_leave_cover` | V9 | ⚠️ (nhóm yêu cầu 19/11) |
-| B10 | **Thay người theo cọc** trong tua D/N (bảng dưới) | `hard_rules.tier_substitution`, `tiers.reserve_slots` | V10 | 🏥 |
+| B10 | **Thay người theo cọc** trong tua D/N (bảng dưới). Ngày sự kiện: 4 người ngồi 4 chỗ cọc, người bổ sung không ngồi chỗ nào nhưng vẫn theo quy tắc không thay dây chuyền | `hard_rules.tier_substitution`, `tiers.reserve_slots` | V10 | 🏥 |
+| B11 | **Giờ tối thiểu mỗi kỳ là bắt buộc** (mặc định **tắt**): mỗi điều dưỡng nội trú đạt `min_hours` (200 giờ). Khi tắt chỉ là cảnh báo W1 | `hard_rules.min_hours_hard` = false | V11 | 🏥 K5, ⚠️ (tắt cho đến khi khoa xác nhận cách căn chỉnh tháng 5 Chủ nhật) |
 
 **B10, thay người theo cọc.** Mỗi tua D/N có 4 chỗ, mỗi chỗ ứng với một cọc. Ai trong tua nghỉ thì người khác vào thay đúng chỗ của người đó:
 
@@ -116,21 +117,21 @@ Lịch vi phạm một quy tắc trong bảng này bị coi là **không hợp l
 
 **Sửa trên bảng lịch:** ô chữ đen (có sẵn trong file hoặc người dùng gõ) được ghim và giữ nguyên khi bấm Xếp lịch; ô chữ xanh do máy xếp được xếp lại. Ô người dùng xóa bằng "Xóa ô" được giữ trống khi xếp lại (V5 báo nếu bị điền); "Để máy xếp" xóa ô và để máy tự xếp ô đó. Mỗi lần sửa, validator kiểm tra lại toàn bộ lịch đang hiện.
 
-### 4b. Quy tắc khoa đã làm rõ, code chưa làm (⛔)
+### 4b. Quy tắc khoa đã làm rõ: trạng thái
 
-Các quy tắc này lấy từ góp ý 18/11 🏥. Chúng chỉ được ghi ở đây (ruleset JSON không có mục cho chúng) và **chưa có tác dụng** với bộ xếp lịch và validator. Làm mỗi quy tắc theo mục 7 (sửa solver, validator, thêm test), rồi chuyển lên mục 4 hoặc 5.
+Các quy tắc này lấy từ góp ý 18/11 🏥. Ngày 27/11 đã làm dạng **tùy chọn có nhãn giả định** ⚠️ (phần khoa chưa trả lời ở [`report/need_provide_more_constraint.md`](../report/need_provide_more_constraint.md) để mặc định an toàn hoặc tắt). Có câu trả lời thì sửa con số hoặc bật/tắt, không cần viết lại code.
 
-| Mã | Quy tắc | Code hiện tại |
-| :-- | :-- | :-- |
-| K5 | Giờ tháng **200–216**, tối thiểu 200 là bắt buộc | Khoảng 200–216 giờ đã có nhưng là quy tắc nên có (W1) |
-| K6 | Ngày có **sự kiện phát sinh** (ví dụ khách phòng tổng thống; biết trước vài ngày, trước 1 ngày, hoặc bất ngờ): tối thiểu **4D + 4N** (8 người); bổ sung người trực giữa tháng mà vẫn thỏa các điều kiện. Giờ làm thừa cộng vào nghỉ bù tháng sau | B2 cố định đúng 4D, 4N; chưa khai báo ngày sự kiện |
-| K8 | CN bị gọi thành N: tô BLUE, tính giờ như ca N, thống kê số lần mỗi người bị gọi trong tháng | Sửa tay được CN thành N trên bảng; chưa tô màu riêng, chưa thống kê |
-| K9 | **Sheet "ghi nợ"**: giờ thừa vào quỹ nghỉ bù riêng (tách với ngày phép), cộng dồn tháng 1–12; người thừa giờ tháng trước được ưu tiên nghỉ bù, nên tháng sau họ có nhiều ngày nghỉ; nợ năm X trả trước tháng 3 năm X+1; làm ngày lễ, sự kiện được cộng nghỉ bù tháng sau | Mỗi tháng tính riêng |
-| K10 | **Nghỉ phép**: 12 ngày/năm theo luật lao động, cộng thêm từ năm thứ 5; khi duyệt nghỉ kiểm tra số giờ cho phép và số ngày phép còn lại; yêu cầu nghỉ gửi trước khi xếp lịch, **hạn chót xếp lịch ngày 10** hằng tháng | Chưa có số dư phép, hạn đăng ký |
-| K11 | **Ngày lễ**: tối thiểu 4D và 4N tính theo tháng; xếp lịch nghỉ bù sau ngày lễ | Ngày lễ đọc từ cột tô tím hồng; Chủ nhật, ngày lễ tối thiểu 1 AD (B7). Chưa có 4D, 4N theo tháng và nghỉ bù sau lễ |
-| K12 | Người dùng **tự sửa các điều kiện** trên web | Chỉ sửa được trong JSON |
+| Mã | Quy tắc | Đã làm (27/11) | Còn thiếu / giả định |
+| :-- | :-- | :-- | :-- |
+| K5 | Giờ tháng **200–216**, tối thiểu 200 là bắt buộc | B11 / V11, bật ở "Điều kiện xếp lịch" (`hard_rules.min_hours_hard`). Máy báo đúng người không đạt khi không xếp được | Mặc định **tắt**. Chưa rõ cách căn chỉnh tháng có 5 Chủ nhật (câu 1.1, 1.2) |
+| K6 | Ngày có **sự kiện phát sinh**: tối thiểu **4D + 4N**; bổ sung người giữa tháng mà vẫn thỏa các điều kiện. Giờ làm thừa cộng vào nghỉ bù tháng sau | Người xếp lịch nhập ngày sự kiện và số người D, N (B2, V1, B10). Kỳ Nháp: máy xếp đủ. Kỳ đã chốt: tab "Ngày sự kiện" ở "Điều chỉnh sau chốt" gợi ý người bổ sung. Giờ thừa tự vào sổ ghi nợ | Chưa rõ "4D + 4N" so với ngày thường (câu 4.1); ai được gọi trước (câu 4.2) |
+| K8 | CN bị gọi thành N: tô BLUE, tính giờ như ca N, thống kê số lần | Tab "CN bị gọi vào trực" (kỳ đã chốt, hôm nay hoặc đã qua): ô thành N, tô xanh `00B0F0`, 12 giờ; V1, V6, V10 tính đúng; đếm ở Thống kê, sheet `Thong_ke`, trang của nhân viên. Đọc file: ô N tô xanh dương là CN bị gọi | Mã màu "BLUE" chưa chốt (câu 5.5) ⚠️ |
+| K9 | **Sheet "ghi nợ"**: quỹ nghỉ bù riêng, cộng dồn; người thừa giờ được ưu tiên nghỉ bù; nợ năm X trả trước tháng 3 năm X+1 | Sổ giờ trang "Giờ thừa, nghỉ bù": thừa/thiếu = giờ tính − giờ NB − định mức (**sửa lỗi cũ**: trước đây ngày NB tính như ngày làm nên không trừ số dư); số dư đầu, điều chỉnh tay có lý do; báo quá hạn theo kiểu vào trước ra trước; sheet `Ghi_no` khi xuất Excel. Tùy chọn (tắt) "máy xếp ít giờ hơn cho người còn giờ thừa" (`ot_ledger`) | Chưa rõ trả bao nhiêu giờ (câu 2.2), xử lý khi quá hạn (câu 2.3); hạn đang giả định hết kỳ tháng 3 ⚠️ |
+| K10 | **Nghỉ phép**: 12 ngày/năm, cộng thêm theo thâm niên; khi duyệt kiểm tra giờ và ngày phép còn lại; hạn ngày 10 | Phép năm = `leave_policy.annual_days` + thâm niên theo năm vào làm (trang "Nhân sự"); đã dùng = ô P trên lịch mọi kỳ + đơn P đã duyệt chưa có kỳ; hiện khi gửi và khi duyệt đơn; hạn gửi chỉnh được | Năm dương lịch, không cộng phép tồn, cứ đủ 5 năm +1 ngày ⚠️ (câu 6.1, 6.4) |
+| K11 | **Ngày lễ**: tối thiểu 4D và 4N tính theo tháng; nghỉ bù sau ngày lễ | Người xếp lịch nhập ngày lễ của khoa (thêm vào ngày lễ đọc từ cột tô tím hồng): không tính vào định mức, cần 1 AD (B7); kỳ tạo sau và file tải về được tô cột | **Chưa làm** "4D, 4N tính theo tháng" và nghỉ bù sau lễ: chưa hiểu logic (câu 5.6–5.8, 7.3–7.4) |
+| K12 | Người dùng **tự sửa các điều kiện** trên web | Trang "Điều kiện xếp lịch": số người mỗi ca, giờ, quy tắc khác, nguyện vọng, giờ thừa, nghỉ phép, ngày lễ, ngày sự kiện. Lưu trong CSDL cho riêng khoa | Chưa sửa được trọng số và mã ca trên web (sửa JSON) |
 
-Đã làm: K1 (sau ca N chỉ cấm D, AD hôm sau; được N-N: B5, 22/11). Làm ngày 20/11 (Dũng), khớp với phần làm rõ 🏥: K2 (sau N chỉ nghỉ 1 ngày: bỏ phạt ngày nghỉ thứ 2 và cảnh báo W4), K3 (D-D-N được phép: bỏ phạt D rồi D và cảnh báo W3), K4 (Chủ nhật, ngày lễ tối thiểu 1 AD: B7), K7 (chia đều CN: `cn_spread`). Đã có, khoa xác nhận lại 🏥: mỗi ngày đúng 1 CN (B4), áp dụng mọi ngày.
+Đã làm trước 27/11: K1 (sau ca N chỉ cấm D, AD hôm sau; được N-N: B5, 22/11). Làm ngày 20/11 (Dũng), khớp với phần làm rõ 🏥: K2 (sau N chỉ nghỉ 1 ngày: bỏ phạt ngày nghỉ thứ 2 và cảnh báo W4), K3 (D-D-N được phép: bỏ phạt D rồi D và cảnh báo W3), K4 (Chủ nhật, ngày lễ tối thiểu 1 AD: B7), K7 (chia đều CN: `cn_spread`). Đã có, khoa xác nhận lại 🏥: mỗi ngày đúng 1 CN (B4), áp dụng mọi ngày.
 
 ---
 
@@ -149,7 +150,7 @@ Bộ xếp lịch cộng các mức phạt dưới đây và tìm lịch có t�
 | Chia đều số ca **CN** (call N) | `cn_spread` = 10 | – | 🏥 (mức nhẹ) |
 | Chia đều số Chủ nhật đi làm | `sunday_spread` = 10 | – | 📋 R9 |
 | Người CN ưu tiên là người vừa trực N đêm trước | `cn_not_after_night` = 3 | – | 📄 |
-| Tổng giờ gần định mức: phạt 1 điểm mỗi giờ lệch, thêm 1 điểm mỗi giờ ra ngoài **200–216 giờ** | `hours_deviation_per_hour` = 1, `hours_target.min_hours`/`max_hours` | W1 (ngoài 200–216h) | 🏥 (⛔ K5: tối thiểu 200 phải là bắt buộc) |
+| Tổng giờ gần định mức: phạt 1 điểm mỗi giờ lệch, thêm 1 điểm mỗi giờ ra ngoài **200–216 giờ**. Khi khoa bật "ưu tiên nghỉ bù" (`ot_ledger.solver_uses_balance`), người còn giờ thừa có mục tiêu thấp hơn định mức (tối đa `max_payback_hours` = 16, không dưới 200) | `hours_deviation_per_hour` = 1, `hours_target.min_hours`/`max_hours` | W1 (ngoài 200–216h; khi bật B11 thì dưới 200h là lỗi V11) | 🏥 (K5: xem B11) |
 
 **Đã bỏ (khoa góp ý 18/11):** nhịp D rồi N (W3) và "không trực D/N ngày nghỉ thứ 2 sau ca N" (W4) chỉ là mong muốn, không cảnh báo và không phạt nữa. Phần bắt buộc còn lại là B5 (sau N nghỉ hoặc CN).
 
@@ -174,6 +175,7 @@ Bộ xếp lịch cộng các mức phạt dưới đây và tìm lịch có t�
 - Quy tắc bắt buộc (mục 4) là ràng buộc CP-SAT. Quy tắc nên có (mục 5) là các số hạng phạt trong hàm mục tiêu cần nhỏ nhất.
 - Khi vô nghiệm: kiểm tra nhanh trước (đếm người, ô đã điền sẵn mâu thuẫn), rồi chạy lại với biến "thiếu người" theo từng chỗ cọc, để chỉ ra ngày, tua và cọc nào không đủ người (`explain.py`).
 - Validator không import code của bộ xếp lịch. Nó kiểm tra lại lịch bằng vòng lặp riêng (B10: thử mọi cách xếp chỗ của tối đa 4 người), nên bắt được cả lỗi của bộ xếp lịch lẫn lỗi khi người dùng sửa tay.
+- Ngày sự kiện, ngày lễ khoa nhập và ô CN bị gọi đều nằm trong `Problem` (`Problem.need`, `is_holiday`, `called_in`), nên bộ xếp lịch, validator, phần giải thích và màn hình dùng chung một nguồn. Ngày sự kiện và ngày lễ lưu trong CSDL, được gộp vào bộ quy tắc của khoa (`events`, `hours_target.holidays`) khi mở lịch.
 
 ---
 
@@ -214,17 +216,17 @@ Bộ xếp lịch cộng các mức phạt dưới đây và tìm lịch có t�
 ## 9. Chưa thống nhất hoặc chưa làm
 
 1. **Giờ ngày lễ** 🏥: khoa hỏi lại phòng nhân sự 3 câu ở mục 2. Hiện ngày lễ không tính vào định mức.
-2. **Giờ thừa, nghỉ bù cộng dồn ("ghi nợ")**: đã rõ 🏥, ⛔ chưa làm (K9). Mỗi tháng còn tính riêng.
-3. **Đăng ký và duyệt nghỉ phép**: đã rõ 🏥, ⛔ chưa làm (K10). Bản ghi gốc viết "since year 5th, plus 1 day phép"; còn hỏi cộng một lần hay mỗi 5 năm.
-4. **CN bị gọi vào thành N** 🏥: ô CN chuyển thành N, tính giờ như ca N, tô BLUE, đếm số lần mỗi người bị gọi. ⛔ Chưa tô màu, chưa đếm (K8). 2 ca N liên tiếp được phép trong mọi trường hợp (B5, đã làm).
-5. **Ngày có sự kiện cần thêm người** (ví dụ phòng tổng thống): tối thiểu 4D + 4N; ⛔ chưa làm (K6).
+2. **Giờ thừa, nghỉ bù cộng dồn ("ghi nợ")**: đã làm dạng giả định (K9, mục 4b). Còn chờ câu 2.2, 2.3.
+3. **Đăng ký và duyệt nghỉ phép**: đã làm dạng giả định (K10). Bản ghi gốc viết "since year 5th, plus 1 day phép"; còn hỏi cộng một lần hay mỗi 5 năm (bật/tắt được trên màn hình).
+4. **CN bị gọi vào thành N** 🏥: đã làm (K8). Còn hỏi mã màu "BLUE". 2 ca N liên tiếp được phép trong mọi trường hợp (B5).
+5. **Ngày có sự kiện cần thêm người** (ví dụ phòng tổng thống): đã làm (K6), số người do khoa nhập. Còn hỏi ngày thường cần bao nhiêu người, ai được gọi trước.
 6. **AD Chủ nhật** 🏥: đã làm (B7). Còn hỏi: "cuối tuần" có tính thứ Bảy không, người AD Chủ nhật lấy từ khối nào.
-7. **Giờ tháng** 🏥: 200–216 giờ đã làm như quy tắc nên có. Tối thiểu 200 giờ chưa bắt buộc (K5); chưa rõ cách căn chỉnh tháng có 5 Chủ nhật.
-8. **Cho người dùng sửa điều kiện trên web** 🏥: ⛔ hiện sửa trong JSON (K12).
+7. **Giờ tháng** 🏥: 200–216 giờ là quy tắc nên có; tối thiểu 200 giờ bắt buộc là tùy chọn B11 (mặc định tắt); chưa rõ cách căn chỉnh tháng có 5 Chủ nhật.
+8. **Cho người dùng sửa điều kiện trên web** 🏥: đã làm phần lớn (K12). Trọng số và mã ca vẫn sửa trong JSON.
 9. **Định mức của dòng hành chính** (HCT 192h, HC và OUT1-3 208h): ⛔ không kiểm tra, vì các dòng này giữ nguyên.
 10. **Mục tiêu AD Thứ 7** (10 người, 9–14) và **số giờ của các mã nghỉ M, L, B, KH, TL, O**: giả định ⚠️.
 11. **Màu ô:** file mẫu dùng màu cam cho ô của Lead; file Excel kết quả đang tô cam cho NV đứng thay Lead. Cần thống nhất.
-12. **JSON và code chưa khớp hẳn:** validator luôn kiểm tra B5 kể cả khi tắt `rest_after_N`; `hard_rules.respect_leave` và `hours_target.contract_hours_per_week` không được code nào đọc.
+12. **JSON và code chưa khớp hẳn:** `hard_rules.respect_leave` và `hours_target.contract_hours_per_week` không được code nào đọc. (Đã sửa 27/11: validator chỉ kiểm tra B5 khi bật `rest_after_N`.)
 13. **Lịch bác sĩ, ngoại trú, dược sĩ:** chưa có cấu trúc file (mục 1).
 
 Câu hỏi cho khoa nằm ở [04_open_questions.md](04_open_questions.md) và [`report/need_provide_more_constraint.md`](../report/need_provide_more_constraint.md). Có câu trả lời thì cập nhật cột trạng thái ở mục 4, 5, 8 và JSON.

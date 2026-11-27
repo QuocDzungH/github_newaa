@@ -136,10 +136,37 @@ class Problem:
     holidays: set[date] = field(default_factory=set)
     # Nguyện vọng ca của nhân viên: (mã NV, chỉ số ngày) -> loại (xem preferences.py). Chỉ là quy tắc nên có.
     preferences: dict[tuple[str, int], str] = field(default_factory=dict)
+    # Ô người trực CN bị gọi vào làm ca N (ô ghi N, tô xanh): người đó vẫn là người CN của ngày,
+    # làm thêm ngoài tua N (không tính vào số người tua N), tính giờ như ca N.
+    called_in: set[tuple[str, int]] = field(default_factory=set)
+    # Mục tiêu giờ riêng của từng người cho bộ giải (ví dụ người còn giờ thừa được xếp ít giờ hơn để nghỉ bù).
+    # Chỉ đổi điểm mục tiêu của máy, không đổi khoảng giờ cho phép mà phần kiểm tra dùng.
+    staff_targets: dict[str, int] = field(default_factory=dict)
 
     @property
     def n_days(self) -> int:
         return len(self.days)
+
+    def seats(self, shift: str) -> int:
+        """Số người thường ngày của tua D hoặc N (coverage), cũng là số chỗ cọc của tua."""
+        return int(self.ruleset["coverage"]["D_per_day" if shift == "D" else "N_per_day"])
+
+    def event(self, d: int) -> dict | None:
+        """Ngày sự kiện (khoa cần thêm người) chứa ngày d, nếu có: {"D": số người, "N": số người, "note": ...}."""
+        ev = (self.ruleset.data.get("events") or {}).get(self.days[d].isoformat())
+        return ev if isinstance(ev, dict) else None
+
+    def need(self, shift: str, d: int) -> int:
+        """Số người cần cho tua D hoặc N ngày d: ngày sự kiện thì theo số khoa đặt (không thấp hơn ngày thường)."""
+        base = self.seats(shift)
+        ev = self.event(d)
+        return max(base, int(ev.get(shift, base))) if ev else base
+
+    def is_called_in(self, code: str, d: int) -> bool:
+        return (code, d) in self.called_in
+
+    def n_called_in(self, d: int) -> int:
+        return sum(1 for _, dd in self.called_in if dd == d)
 
     def before(self, code: str, k: int) -> str | None:
         """Mã ca của người `code` k ngày trước ngày đầu kỳ (k=1 là ngày cuối tháng trước)."""
@@ -192,6 +219,10 @@ class Problem:
         ht = self.ruleset["hours_target"]
         q = self.monthly_quota()
         return int(ht.get("min_hours", q)), int(ht.get("max_hours", q))
+
+    def min_hours_hard(self) -> bool:
+        """Khoa bật "giờ tối thiểu mỗi kỳ là bắt buộc" (K5): dưới mức là lỗi, không chỉ cảnh báo."""
+        return bool(self.ruleset["hard_rules"].get("min_hours_hard"))
 
 
 @dataclass

@@ -1,9 +1,11 @@
 """Ghi lịch vào chính file mẫu (giữ nguyên bố cục, công thức, màu sẵn có)
-và thêm 2 sheet: Kiem_tra (kết quả validator) và Thong_ke (thống kê từng người).
+và thêm các sheet: Kiem_tra (kết quả validator), Thong_ke (thống kê từng người),
+Ghi_no (sổ giờ thừa, nghỉ bù, khi có).
 
 Chỉ ghi những ô có giá trị khác file gốc. Màu theo mã ca dùng định dạng có điều kiện
 như file mẫu (P tím, CN xanh dương, cột Chủ nhật xanh lá, AD nội trú xanh lá nhạt),
 nên khi sửa ô trong Excel màu tự đổi theo. File chưa có các quy tắc đó thì được thêm vào.
+Ngày lễ khoa nhập trên màn hình (không tô trong file) được tô tím hồng cả cột như khoa làm.
 """
 from __future__ import annotations
 
@@ -17,10 +19,12 @@ from openpyxl.styles import Alignment, Font, PatternFill
 
 from roster_core.fairness import spread, staff_stats
 from roster_core.models import INPATIENT, RESERVE, STATUS_TEXT, Problem, Result, Violation
-from roster_core.validator import CANH_BAO, LOI, RULES, summary
+from roster_core.validator import CANH_BAO, LOI, RULES, active_rules, summary
 
 from .reader import DERIVED_FILLS, EMPTY
-from .template import C_SUB_LEAD, add_color_rules, write_history_sheet
+from .template import C_SEPARATOR, C_SUB_LEAD, HOLIDAY_FILL, add_color_rules, write_history_sheet
+
+EXTRA_SHEETS = ("Kiem_tra", "Thong_ke", "Ghi_no")
 
 NO_FILL = PatternFill(fill_type=None)
 
@@ -48,8 +52,10 @@ def _rgb(cell) -> str | None:
 
 
 def write_roster(template: str | Path, out: str | Path, problem: Problem, result: Result,
-                 violations: list[Violation], fills: dict[tuple[str, int], str] | None = None) -> Path:
-    """fills: màu tô thêm (ghi chú) theo ô, lấy từ màn hình. None = giữ màu như file gốc."""
+                 violations: list[Violation], fills: dict[tuple[str, int], str] | None = None,
+                 ledger: dict | None = None) -> Path:
+    """fills: màu tô thêm (ghi chú) theo ô, lấy từ màn hình. None = giữ màu như file gốc.
+    ledger: sổ giờ thừa của kỳ ({"title", "note", "rows": [...]}) để ghi sheet Ghi_no; None = không ghi."""
     out = Path(out)
     shutil.copyfile(template, out)
     wb = load_workbook(out)
@@ -73,15 +79,41 @@ def write_roster(template: str | Path, out: str | Path, problem: Problem, result
                     cell.fill = PatternFill("solid", fgColor="FF" + want) if want else NO_FILL
 
     _mark_sub_leads(ws, problem, grid)
+    _paint_listed_holidays(ws, problem, fills)
     _ensure_color_rules(ws, problem)
     write_history_sheet(wb, problem.history, _history_days(problem))
-    for name in ("Kiem_tra", "Thong_ke"):
+    for name in EXTRA_SHEETS:
         if name in wb.sheetnames:
             del wb[name]
     _sheet_check(wb, problem, result, violations)
     _sheet_stats(wb, problem, result)
+    if ledger:
+        _sheet_ledger(wb, ledger)
     wb.save(out)
     return out
+
+
+def _paint_listed_holidays(ws, problem: Problem, fills: dict[tuple[str, int], str] | None) -> None:
+    """Tô tím hồng cả cột các ngày lễ khoa nhập trên màn hình (ngày lễ đã tô sẵn trong file thì giữ nguyên).
+    Ô người dùng đã tô màu ghi chú giữ màu của họ."""
+    listed = set(problem.ruleset["hours_target"].get("holidays") or [])
+    if not listed or not problem.staff:
+        return
+    code_of = {s.row: s.code for s in problem.staff}
+    top = (problem.date_row or 5) - 1
+    bottom = max(code_of)
+    for d, col in enumerate(problem.day_columns):
+        day = problem.days[d]
+        if day.isoformat() not in listed or day in problem.holidays:
+            continue
+        for r in range(top, bottom + 1):
+            cell = ws.cell(r, col)
+            if _rgb(cell) in (C_SEPARATOR[-6:], C_SUB_LEAD[-6:]) or (fills and (code_of.get(r), d) in fills):
+                continue
+            try:
+                cell.fill = PatternFill("solid", fgColor=HOLIDAY_FILL)
+            except AttributeError:          # ô gộp (chỉ ô đầu của vùng gộp nhận định dạng)
+                continue
 
 
 def _history_days(problem: Problem) -> list[date]:
@@ -127,7 +159,8 @@ def _ensure_color_rules(ws, problem: Problem) -> None:
 
 def _sheet_check(wb, problem: Problem, result: Result, violations: list[Violation]) -> None:
     ws = wb.create_sheet("Kiem_tra")
-    ok, total, warns = summary(violations)
+    ok, total, warns = summary(violations, problem.ruleset.data)
+    on = active_rules(problem.ruleset.data)
     bold = Font(bold=True)
     ws["A1"] = "KẾT QUẢ KIỂM TRA LỊCH"
     ws["A1"].font = Font(bold=True, size=14)
@@ -145,7 +178,9 @@ def _sheet_check(wb, problem: Problem, result: Result, violations: list[Violatio
         r += 1
         ws.cell(r, 1, k)
         ws.cell(r, 2, text)
-        if k in failed:
+        if k.startswith("V") and k not in on:
+            ws.cell(r, 3, "Không áp dụng (khoa tắt)")
+        elif k in failed:
             n = sum(1 for v in violations if v.rule == k)
             ws.cell(r, 3, f"{'Vi phạm' if k.startswith('V') else 'Cảnh báo'}: {n}")
             ws.cell(r, 3).fill = PatternFill("solid", fgColor="FFFFC7CE" if k.startswith("V") else "FFFFEB9C")
@@ -171,11 +206,13 @@ def _sheet_check(wb, problem: Problem, result: Result, violations: list[Violatio
 def _sheet_stats(wb, problem: Problem, result: Result) -> None:
     ws = wb.create_sheet("Thong_ke")
     stats = staff_stats(problem, result.grid)
-    heads = ["Mã NV", "Nhóm", "Ca D", "Ca N", "AD", "CN", "Nghỉ", "CN đi làm", "Tổng giờ", "Định mức", "Chênh lệch"]
+    heads = ["Mã NV", "Nhóm", "Ca D", "Ca N", "AD", "CN", "Nghỉ", "CN đi làm", "Tổng giờ", "Định mức", "Chênh lệch",
+             "CN bị gọi vào"]
     for i, h in enumerate(heads, 1):
         ws.cell(1, i, h).font = Font(bold=True)
     for r, s in enumerate(stats, 2):
-        vals = [s.code, s.group, s.D, s.N, s.AD, s.CN, s.leave, s.sundays_worked, s.hours, s.quota, s.hours - s.quota]
+        vals = [s.code, s.group, s.D, s.N, s.AD, s.CN, s.leave, s.sundays_worked, s.hours, s.quota, s.hours - s.quota,
+                s.cn_called]
         for i, v in enumerate(vals, 1):
             ws.cell(r, i, v)
     r = len(stats) + 3
@@ -186,5 +223,33 @@ def _sheet_stats(wb, problem: Problem, result: Result) -> None:
         r += 1
         ws.cell(r, 1, label)
         ws.cell(r, 2, spread(vals))
-    for col in "ABCDEFGHIJK":
+    for col in "ABCDEFGHIJKL":
         ws.column_dimensions[col].width = 12
+
+
+LEDGER_HEADS = [("staff", "Mã NV"), ("start", "Số dư đầu kỳ"), ("hours", "Giờ tính kỳ này"),
+                ("nb", "Giờ nghỉ bù (NB) dùng"), ("quota", "Định mức"), ("delta", "Thừa (+) / thiếu (−) của kỳ"),
+                ("adjust", "Điều chỉnh tay"), ("end", "Số dư cuối kỳ"), ("note", "Ghi chú")]
+
+
+def _sheet_ledger(wb, ledger: dict) -> None:
+    """Sheet Ghi_no: sổ giờ thừa, nghỉ bù của từng người trong kỳ (cộng dồn từ các kỳ đã chốt)."""
+    ws = wb.create_sheet("Ghi_no")
+    ws["A1"] = _safe(ledger.get("title") or "SỔ GHI NỢ GIỜ (GIỜ THỪA, NGHỈ BÙ)")
+    ws["A1"].font = Font(bold=True, size=14)
+    for k, line in enumerate(ledger.get("notes") or [], start=2):
+        ws.cell(k, 1, _safe(line))
+    r = 3 + len(ledger.get("notes") or [])
+    for i, (_, h) in enumerate(LEDGER_HEADS, 1):
+        c = ws.cell(r, i, h)
+        c.font = Font(bold=True)
+        c.alignment = Alignment(wrap_text=True, vertical="center")
+    for row in ledger.get("rows") or []:
+        r += 1
+        for i, (key, _) in enumerate(LEDGER_HEADS, 1):
+            v = row.get(key)
+            ws.cell(r, i, _safe(v) if isinstance(v, str) else v)
+    ws.column_dimensions["A"].width = 12
+    for col in "BCDEFGH":
+        ws.column_dimensions[col].width = 14
+    ws.column_dimensions["I"].width = 60

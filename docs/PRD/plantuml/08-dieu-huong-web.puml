@@ -1,0 +1,35 @@
+@startuml
+skinparam defaultFontName Arial
+skinparam defaultFontSize 15
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 180
+skinparam padding 4
+hide footbox
+' Điều hướng theo tài khoản và vai trò
+start
+:Khôi phục từ cookie nếu phiên trong bộ nhớ chưa có;
+:Kiểm tra mã phiên, thời hạn và trạng thái tài khoản;
+if (Phiên hợp lệ?) then (Có)
+else (Không)
+  :Hiện đăng nhập;
+  stop
+endif
+if (Tài khoản quản trị?) then (Có)
+  :Các khoa · Tài khoản\nGán vai trò · Sao lưu dữ liệu;
+else (Không)
+  if (Đã xác định đơn vị được gán?) then (Có)
+  else (Không)
+    :Hiện chọn khoa và chức danh\nhoặc thông báo chưa được gán;
+    stop
+  endif
+  if (Vai trò XEP_LICH?) then (Có)
+    :Các kỳ lịch · Xếp / sửa lịch\nĐiều chỉnh sau chốt · Duyệt nghỉ\nGiờ thừa, nghỉ bù · Nhân sự · Excel · Điều kiện;
+  else (XEM)
+    :Lịch của tôi · Yêu cầu của tôi\nLịch cả khoa · Giờ, phép của tôi;
+  endif
+endif
+:Hiện thêm trang Tài khoản của tôi;
+stop
+@enduml

@@ -18,9 +18,7 @@ def _fmt(problem: Problem, d: int) -> str:
 
 
 def precheck(problem: Problem) -> list[str]:
-    cov = problem.ruleset["coverage"]
     leave = problem.ruleset.leave_codes
-    need = int(cov["D_per_day"]) + int(cov["N_per_day"])
     pool = [s for s in problem.staff if s.kind in (INPATIENT, RESERVE)]
     msgs: list[str] = []
     if problem.n_days:
@@ -41,31 +39,53 @@ def precheck(problem: Problem) -> list[str]:
         g = problem.ruleset["staff_groups"]
         seats = {int(k) for k in problem.ruleset["tiers"].get("reserve_slots", [3, 4])}
         for d in range(problem.n_days):
-            for shift, key in (("D", "D_per_day"), ("N", "N_per_day")):
-                team = [s for s in pool if problem.prefilled.get((s.code, d)) == shift]
-                if team and len(team) <= int(cov[key]) and not _tiers_fit(
-                        team, int(cov[key]), g["lead_regex"], set(g["lead_substitutes"]), seats):
+            for shift in ("D", "N"):
+                n_seats = problem.seats(shift)
+                team = [s for s in pool if problem.prefilled.get((s.code, d)) == shift
+                        and not (shift == "N" and (s.code, d) in problem.called_in)]
+                if team and len(team) <= max(n_seats, problem.need(shift, d)) and not _tiers_fit(
+                        team, n_seats, g["lead_regex"], set(g["lead_substitutes"]), seats):
                     who = ", ".join(f"{s.code} ({'dự phòng' if s.tier is None else f'cọc {s.tier}'})" for s in team)
                     msgs.append(f"{_fmt(problem, d)}: tua {shift} đã điền sẵn {who}, không xếp được theo cọc "
                                 f"(người thay chỉ được cùng cọc hoặc lệch 1 cọc). Sửa các ô này.")
     for d in range(problem.n_days):
+        nd, nn = problem.need("D", d), problem.need("N", d)
+        need = nd + nn
         free = [s for s in pool if problem.prefilled.get((s.code, d)) not in leave
-                and (s.code, d) not in problem.blocked]          # người vừa trực N vẫn nhận được tua N
+                and (s.code, d) not in problem.blocked                  # người vừa trực N vẫn nhận được tua N
+                and (s.code, d) not in problem.called_in]
         if len(free) < need:
             off = [s.code for s in pool if problem.prefilled.get((s.code, d)) in leave]
-            msgs.append(f"{_fmt(problem, d)}: chỉ còn {len(free)} người đi làm được, cần {need} "
-                        f"(tua D {cov['D_per_day']} + tua N {cov['N_per_day']}). Đang nghỉ: {', '.join(off)}.")
+            ev = " (ngày sự kiện)" if problem.event(d) else ""
+            msgs.append(f"{_fmt(problem, d)}{ev}: chỉ còn {len(free)} người đi làm được, cần {need} "
+                        f"(tua D {nd} + tua N {nn}). Đang nghỉ: {', '.join(off) or 'không có'}.")
         free_leads = [s for s in free if s.can_lead]
         if len(free_leads) < 2:
             off_l = [s.code for s in pool if s.can_lead and problem.prefilled.get((s.code, d)) in leave]
             msgs.append(f"{_fmt(problem, d)}: chỉ còn {len(free_leads)} người đứng đầu tua được "
                         f"(Lead hoặc người thay Lead), cần 2 (1 cho tua D, 1 cho tua N). "
                         f"Đang nghỉ: {', '.join(off_l) or 'không có'}.")
+    if problem.min_hours_hard():
+        # Giờ tối thiểu bắt buộc: người có quá nhiều ngày nghỉ không tính giờ thì không đạt được dù xếp kín
+        lo, _ = problem.hours_range()
+        top = max(problem.ruleset.hours_of(c) for c in ("D", "N", "AD"))
+        for s in pool:
+            if s.kind != INPATIENT:
+                continue
+            ub = 0
+            for d in range(problem.n_days):
+                pre = problem.prefilled.get((s.code, d))
+                ub += problem.ruleset.hours_of(pre) if pre is not None else (0 if (s.code, d) in problem.blocked else top)
+            if ub < lo:
+                msgs.append(f"{s.code}: xếp kín mọi ngày còn trống cũng chỉ được {ub} giờ, cần tối thiểu {lo} giờ "
+                            f"(khoa đang bật giờ tối thiểu bắt buộc). Bớt ngày nghỉ không tính giờ hoặc tắt quy tắc này.")
     return msgs
 
 
 _LABELS = {"D": "tua D", "N": "tua N", "lead_D": "người đứng đầu tua D",
            "lead_N": "người đứng đầu tua N", "CN": "người CN",
+           "extra_D": "người bổ sung cho tua D (ngày sự kiện)",
+           "extra_N": "người bổ sung cho tua N (ngày sự kiện)",
            "ad_cover": "người nội trú làm AD bù cho người hành chính nghỉ",
            "sun_ad": "điều dưỡng nội trú làm AD (Chủ nhật, ngày lễ cần tối thiểu 1 người)"}
 
@@ -83,7 +103,9 @@ def diagnose(problem: Problem, time_limit: float = 20) -> list[str]:
     from .constraints import build_model   # chỉ phía solver dùng constraints
 
     bundle = build_model(problem, with_slack=True)
-    bundle.model.Minimize(sum(bundle.slack.values()))
+    # Thiếu người nặng hơn thiếu giờ (1 người thiếu = 100 giờ thiếu), để máy chỉ ra thiếu giờ
+    # chỉ khi đủ người mà vẫn không đạt giờ tối thiểu.
+    bundle.model.Minimize(sum((1 if kind.startswith("hours|") else 100) * v for (kind, _), v in bundle.slack.items()))
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = float(time_limit)
     solver.parameters.num_search_workers = 8
@@ -93,9 +115,15 @@ def diagnose(problem: Problem, time_limit: float = 20) -> list[str]:
                 "Kiểm tra các ô đã điền sẵn có mâu thuẫn với nhau không (ví dụ ca N rồi hôm sau D, "
                 "hoặc trong một tua có người lệch 2 cọc so với chỗ cần thay)."]
     msgs = []
+    lo, _ = problem.hours_range()
     for (kind, d), var in sorted(bundle.slack.items(), key=lambda kv: (kv[0][1], kv[0][0])):
         v = solver.Value(var)
-        if v > 0:
+        if v <= 0:
+            continue
+        if kind.startswith("hours|"):
+            msgs.append(f"{kind.split('|', 1)[1]}: thiếu {v} giờ so với mức tối thiểu {lo} giờ của kỳ "
+                        f"(khoa đang bật giờ tối thiểu bắt buộc).")
+        else:
             msgs.append(f"{_fmt(problem, d)}: thiếu {v} {_label(kind)}.")
     if not msgs:
         msgs.append("Không thiếu người, nhưng các ô đã điền sẵn mâu thuẫn với quy tắc nghỉ sau ca N.")

@@ -17,7 +17,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from io_excel.reader import SheetLayout, read_layout, read_roster
-from io_excel.template import SheetRow, build_workbook
+from io_excel.template import HOLIDAY_FILL, SheetRow, build_workbook, paint_holidays
 from io_excel.writer import write_roster
 from roster_core.data_builder import RawRoster, build_problem
 from roster_core.models import FEASIBLE, FIXED, OPTIMAL, Problem, Result, Ruleset, Violation
@@ -142,6 +142,7 @@ class RosterDoc:
     note: str = ""                  # mô tả ngắn nguồn gốc lịch, hiện trên màn hình
     ruleset_path: str = str(DEFAULT_RULESET)   # bộ quy tắc của khoa sở hữu lịch này
     rule_overrides: str = ""                    # điều kiện khoa tự chỉnh (JSON), đè lên bộ quy tắc
+    called_in: set[Cell] = field(default_factory=set)   # ô người trực CN bị gọi vào làm N (ô ghi N, tô xanh)
 
     @property
     def days(self) -> list[date]:
@@ -165,7 +166,14 @@ def open_roster(name: str, data: bytes, origin: str = "file", note: str = "",
     problem = build_problem(raw, ruleset(rp, overrides))   # kiểm tra mã ca, ngày, mã nhân viên trùng
     grid = dict(problem.prefilled)
     return RosterDoc(name=name, source=data, raw=raw, layout=layout, grid=grid, pinned=set(grid),
-                     fills=dict(layout.fills), origin=origin, note=note, ruleset_path=rp, rule_overrides=overrides)
+                     fills=dict(layout.fills), origin=origin, note=note, ruleset_path=rp, rule_overrides=overrides,
+                     called_in=set(problem.called_in))
+
+
+def holidays_in(rules: Ruleset, days: list[date]) -> list[date]:
+    """Ngày lễ khoa nhập (hours_target.holidays) nằm trong kỳ `days`."""
+    listed = set(rules["hours_target"].get("holidays") or [])
+    return [d for d in days if d.isoformat() in listed]
 
 
 def _wb_bytes(wb) -> bytes:
@@ -214,15 +222,15 @@ def new_month(doc: RosterDoc | None, today: date, ruleset_path: str | None = Non
     days = next_month_days(doc, today)
     label = month_label(days)
     fname = f"Lich_truc_thang_{days[-1].month}_{days[-1].year}.xlsx"
+    rs = ruleset(rp, ov)
     if doc is None:
         from synthetic import generator as gen
 
         data = _wb_bytes(gen.build(days[0], len(days), {}, dept=gen.dept_title(dept_name),
-                                   names=staff_names or gen.NURSE_NAMES))
+                                   names=staff_names or gen.NURSE_NAMES, holidays=holidays_in(rs, days)))
         return open_roster(fname, data, origin="thang_moi", ruleset_path=rp, overrides=ov,
                            note=f"Lịch {label} mới tạo (danh sách nhân sự giả lập). Nhập ngày nghỉ rồi bấm Xếp lịch.")
 
-    rs = ruleset(rp, ov)
     holidays = set(rs["hours_target"]["holidays"])
     prev_label = month_label(doc.days)
     rows: list[SheetRow] = []
@@ -244,6 +252,7 @@ def new_month(doc: RosterDoc | None, today: date, ruleset_path: str | None = Non
     wb = build_workbook(days, rows, title=month_title(days), dept=doc.layout.dept or dept_name.upper() or "KHOA",
                         legend=doc.layout.legend or None, notes=notes, history=history,
                         history_days=doc.days[-HISTORY_DAYS:])
+    paint_holidays(wb.worksheets[0], days, holidays_in(rs, days))
     return open_roster(fname, _wb_bytes(wb), origin="thang_moi", ruleset_path=rp, overrides=ov,
                        note=f"Lịch {label} mới tạo từ lịch {prev_label}. Dòng hành chính đã điền theo nhịp tuần cũ. "
                             f"Nhập ngày nghỉ (P…) rồi bấm Xếp lịch.")
@@ -291,16 +300,18 @@ def with_edits(doc: RosterDoc, edits: dict | None) -> RosterDoc:
             fills[cell] = f
         else:
             fills.pop(cell, None)
-    return replace(doc, grid=grid, pinned=pinned, blocked=blocked, fills=fills)
+    called = {c for c in doc.called_in if grid.get(c) == "N"}       # ô CN bị gọi mà người dùng đổi mã thì bỏ đánh dấu
+    return replace(doc, grid=grid, pinned=pinned, blocked=blocked, fills=fills, called_in=called)
 
 
 def problem_of(doc: RosterDoc, for_solver: bool = False,
-               prefs: dict[Cell, str] | None = None) -> Problem:
+               prefs: dict[Cell, str] | None = None, targets: dict[str, int] | None = None) -> Problem:
     """Dựng bài toán từ lịch đang mở.
 
     for_solver=False: mọi ô hiện có (để kiểm tra lịch đang hiện).
     for_solver=True: chỉ ô giữ nguyên (dòng hành chính và ô đã ghim); ô máy xếp trước đó được xếp lại;
     ô người dùng đã xóa phải để trống.
+    targets: mục tiêu giờ riêng của từng người cho máy xếp (ưu tiên nghỉ bù), không đổi phần kiểm tra.
     """
     rules = rs(doc)
     n = len(doc.days)
@@ -310,8 +321,10 @@ def problem_of(doc: RosterDoc, for_solver: bool = False,
         cells = [doc.grid.get((r.code, d)) if (not for_solver or fixed or (r.code, d) in doc.pinned) else None
                  for d in range(n)]
         rows.append(replace(r, cells=cells))
-    problem = build_problem(replace(doc.raw, rows=rows), rules, blocked=doc.blocked if for_solver else None)
+    problem = build_problem(replace(doc.raw, rows=rows, called_in=[]), rules,
+                            blocked=doc.blocked if for_solver else None, called_in=doc.called_in)
     problem.preferences = dict(prefs or {})
+    problem.staff_targets = dict(targets or {})
     return problem
 
 
@@ -329,10 +342,11 @@ class SolveOutcome:
 
 
 def solve_doc(doc: RosterDoc, time_limit: float | None = None,
-              prefs: dict[Cell, str] | None = None) -> SolveOutcome:
+              prefs: dict[Cell, str] | None = None, targets: dict[str, int] | None = None) -> SolveOutcome:
     """Xếp lịch: giữ ô đã ghim, xếp lại các ô còn lại. Không xếp được thì không đổi lịch.
-    prefs: nguyện vọng ca của nhân viên (mã NV, chỉ số ngày) -> loại; máy cố đáp ứng, không bảo đảm."""
-    problem = problem_of(doc, for_solver=True, prefs=prefs)
+    prefs: nguyện vọng ca của nhân viên (mã NV, chỉ số ngày) -> loại; máy cố đáp ứng, không bảo đảm.
+    targets: mục tiêu giờ riêng của từng người (người còn giờ thừa được xếp ít giờ hơn để nghỉ bù)."""
+    problem = problem_of(doc, for_solver=True, prefs=prefs, targets=targets)
     result = solve(problem, time_limit)
     if result.status not in (OPTIMAL, FEASIBLE) or not result.grid:
         return SolveOutcome(None, result, [])
@@ -341,16 +355,90 @@ def solve_doc(doc: RosterDoc, time_limit: float | None = None,
     return SolveOutcome(new, result, violations)
 
 
-def export_doc(doc: RosterDoc, violations: list[Violation], wall_time: float = 0.0) -> bytes:
-    """File Excel đúng mẫu của khoa, chứa lịch đang hiện (kể cả phần vừa sửa) và 2 sheet kiểm tra."""
+def export_doc(doc: RosterDoc, violations: list[Violation], wall_time: float = 0.0,
+               ledger: dict | None = None) -> bytes:
+    """File Excel đúng mẫu của khoa, chứa lịch đang hiện (kể cả phần vừa sửa), sheet Kiem_tra, Thong_ke
+    và sheet Ghi_no (sổ giờ thừa) khi có `ledger`."""
     problem = problem_of(doc)
     status = "KIEM_TRA_LOI" if any(v.severity == LOI for v in violations) else "KIEM_TRA_DAT"
     result = Result(status=status, grid=dict(doc.grid), wall_time=wall_time)
     with tempfile.TemporaryDirectory() as tmp:
         src, dst = Path(tmp) / "nen.xlsx", Path(tmp) / "ket_qua.xlsx"
         src.write_bytes(doc.source)
-        write_roster(src, dst, problem, result, violations, fills=doc.fills)
+        write_roster(src, dst, problem, result, violations, fills=doc.fills, ledger=ledger)
         return dst.read_bytes()
+
+
+WEEKDAY_VI = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]
+
+
+def _csv_safe(v) -> str:
+    """Chặn chèn công thức khi mở CSV bằng Excel: ô không được bắt đầu bằng = + - @."""
+    s = "" if v is None else str(v)
+    return "'" + s if s[:1] in ("=", "+", "-", "@") else s
+
+
+def export_csv(doc: RosterDoc, unit: str = "", adjusted: set[Cell] | None = None) -> bytes:
+    """Lịch dạng bảng dài, mỗi dòng một người một ngày (đọc được bằng Excel hoặc phần mềm khác).
+    Chưa phải định dạng nhập SAP: KHTH chưa gửi định dạng."""
+    import csv
+
+    rules = rs(doc)
+    problem = problem_of(doc)
+    kind = {s.code: s.kind for s in problem.staff}
+    labels = {"noi_tru": "noi_tru", "co_dinh": "co_dinh", "du_phong": "du_phong"}
+    adjusted = adjusted or set()
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\r\n")
+    w.writerow(["don_vi", "ky", "ma_nv", "chuc_danh", "khoi", "loai_nhan_su", "ngay", "thu", "ma_ca", "gio",
+                "nghi", "ngay_le", "ghi_chu"])
+    period = month_label(doc.days)
+    for r in doc.raw.rows:
+        for d, day in enumerate(doc.days):
+            code = doc.grid.get((r.code, d))
+            notes = []
+            if (r.code, d) in doc.called_in:
+                notes.append("CN bị gọi vào làm N")
+            if (r.code, d) in adjusted:
+                notes.append("đổi sau chốt")
+            w.writerow([_csv_safe(x) for x in (
+                unit, period, r.code, r.title, r.block, labels.get(kind.get(r.code, ""), ""), day.isoformat(),
+                WEEKDAY_VI[day.weekday()], code or "", rules.hours_of(code),
+                "x" if code in rules.leave_codes else "", "x" if problem.is_holiday(d) else "", "; ".join(notes))])
+    return ("﻿" + buf.getvalue()).encode("utf-8")       # BOM: Excel mở đúng tiếng Việt
+
+
+def with_staff(doc: RosterDoc, staff: list[tuple[str, str, str]], note: str = "") -> RosterDoc:
+    """Lịch đang mở với danh sách nhân sự mới: [(mã NV, chức danh, khối), ...] theo thứ tự dòng.
+
+    Dựng lại file nền theo mẫu của khoa (như khi tạo lịch tháng sau); giữ ô lịch, ô ghim, ô đã xóa,
+    màu tô, ngày lễ và lịch tháng trước của những người còn trong danh sách. Định dạng riêng của file
+    tải lên (độ rộng cột, ghi chú cuối sheet, sheet khác) không giữ được.
+    Ném InputError nếu danh sách mới không dùng được (mã trùng, không còn ai đứng đầu tua...).
+    """
+    rules = rs(doc)
+    old = {r.code: r for r in doc.raw.rows}
+    n = len(doc.days)
+    rows = [SheetRow(code, title, block, list(old[code].cells) if code in old else [None] * n,
+                     kind=rules.classify(code), lead=rules.is_lead(code)) for code, title, block in staff]
+    codes = {c for c, _, _ in staff}
+    history = {c: v for c, v in doc.raw.history.items() if c in codes}
+    wb = build_workbook(doc.days, rows, title=doc.layout.title or month_title(doc.days),
+                        dept=doc.layout.dept or "KHOA", legend=doc.layout.legend or None,
+                        notes=[note] if note else None, history=history,
+                        history_days=doc.raw.history_days if history else None)
+    holidays = set(doc.raw.holidays)
+    for d, day in enumerate(doc.days):
+        if day in holidays:
+            paint_holidays(wb.worksheets[0], doc.days, [day],
+                           color="FF" + (doc.layout.holiday_fills.get(d) or HOLIDAY_FILL[-6:]))
+    new = open_roster(doc.name, _wb_bytes(wb), origin=doc.origin, note=doc.note, ruleset_path=doc.ruleset_path,
+                      overrides=doc.rule_overrides)
+    keep = codes.__contains__
+    return replace(new, grid={k: v for k, v in doc.grid.items() if keep(k[0])},
+                   pinned={c for c in doc.pinned if keep(c[0])}, blocked={c for c in doc.blocked if keep(c[0])},
+                   fills={k: v for k, v in doc.fills.items() if keep(k[0])},
+                   called_in={c for c in doc.called_in if keep(c[0])}, version=doc.version)
 
 
 def download_name(doc: RosterDoc) -> str:

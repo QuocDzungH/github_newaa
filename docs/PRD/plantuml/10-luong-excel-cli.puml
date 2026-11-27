@@ -1,0 +1,32 @@
+@startuml
+skinparam defaultFontName Arial
+skinparam defaultFontSize 15
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 180
+skinparam padding 4
+hide footbox
+' Luồng đọc, xử lý và xuất Excel từ CLI
+start
+:Nhận .xlsx, đường dẫn xuất và tùy chọn CLI;
+:Đọc Ruleset JSON, Excel và dựng Problem;
+if (Phát sinh InputError?) then (Có)
+  :In MODEL_INVALID và thông tin lỗi;
+  :Thoát với mã 2;
+  stop
+endif
+if (Có --kiem-tra?) then (Có)
+  :Giữ lưới đầu vào;
+  :Kiểm tra quy tắc ở chế độ check_only;
+else (Không)
+  :Xếp bằng CP-SAT;
+  :Kiểm tra quy tắc nếu có lưới;
+endif
+:In trạng thái, thời gian và kết quả sẵn có;
+if (Có lưới hoặc có giải thích?) then (Có)
+  :Sao chép workbook nền và ghi kết quả\nKèm sheet Kiem_tra, Thong_ke;
+endif
+:Thoát mã 0 với OPTIMAL, FEASIBLE\nhoặc KIEM_TRA_DAT, mã 1 với trạng thái khác;
+stop
+@enduml

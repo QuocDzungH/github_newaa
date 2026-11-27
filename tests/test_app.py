@@ -10,12 +10,12 @@ APP = str(ROOT / "app" / "streamlit_app.py")
 
 PAGE = '''
 import streamlit as st
-from app import ui, pages_xep, pages_xem, pages_admin
+from app import ui, pages_xep, pages_xem, pages_admin, pages_account
 ui.inject_css()
-for k in ["ky", "xep", "sauchot", "nghi", "gio", "excel", "dieukien", "toi", "yeucau", "khoa", "giotoi"]:
+for k in ["ky", "xep", "sauchot", "nghi", "gio", "nhansu", "excel", "dieukien", "toi", "yeucau", "khoa", "giotoi"]:
     ui.PAGES.setdefault(k, None)
 mod, fn = st.session_state["_pg"].split(".")
-getattr({"x": pages_xep, "v": pages_xem, "a": pages_admin}[mod], fn)()
+getattr({"x": pages_xep, "v": pages_xem, "a": pages_admin, "m": pages_account}[mod], fn)()
 '''
 
 
@@ -140,3 +140,45 @@ def test_rules_and_adjust_pages_render(db):
     at = _page("ddt.demo", "san", "x.page_adjust")
     _ok(at)
     assert any(t.label == "Nghỉ đột xuất / đổi trực" for t in at.tabs)
+
+
+def test_new_pages_render(db):
+    for pg in ["page_staff", "page_overtime", "page_rules"]:
+        _ok(_page("ddt.demo", "san", "x." + pg))
+    _ok(_page("ddk.demo", "hstc", "x.page_staff"))                 # khoa chưa có kỳ nào
+    _ok(_page("admin.demo", "", "a.page_data"))
+    _ok(_page("nv3.demo", "san", "m.page_me"))
+    _ok(_page("nv3.demo", "san", "v.page_my_hours"))
+    at = _page("ddt.demo", "san", "x.page_adjust")
+    _ok(at)
+    assert {"CN bị gọi vào trực", "Ngày sự kiện (0)"} <= {t.label for t in at.tabs}
+
+
+def test_edit_page_keeps_my_cells_when_someone_else_saves(db):
+    from app import domain as dm
+    at = _page("ddt.demo", "san", "x.page_edit")
+    at.session_state["time_limit"] = 5
+    next(b for b in at.button if "Xếp lịch giúp tôi" in b.label).click()
+    at.run()
+    _ok(at)
+    assert next(b for b in at.button if "Lưu nháp" in b.label).label != "💾 Lưu nháp (0)"
+    p = next(x for x in dm.periods("san") if not x.locked)
+    doc = dm.load_doc(p.id)                                      # Trưởng khoa lưu cùng kỳ, trước người đang sửa
+    dm.save_draft("tk.demo", p.id, dm.apply_changes(doc, [("HC1", 3, doc.grid.get(("HC1", 3)), "P")]), "khác",
+                  base_version=doc.version)
+    at.run()
+    _ok(at)
+    assert any("vừa được" in w.value and "Trưởng khoa" in w.value for w in at.warning)
+    save = next(b for b in at.button if "Lưu nháp" in b.label)
+    assert save.label != "💾 Lưu nháp (0)"                       # các ô đang sửa vẫn còn
+    save.click()
+    at.run()
+    _ok(at)
+    assert dm.load_doc(p.id).grid.get(("HC1", 3)) == "P"           # thay đổi của người lưu trước vẫn giữ
+
+
+def test_demo_login_buttons_can_be_hidden(db, monkeypatch):
+    monkeypatch.setenv("SC04_HIDE_DEMO_LOGIN", "1")
+    at = AppTest.from_file(APP, default_timeout=120).run()
+    _ok(at)
+    assert not any(b.label == "Điều dưỡng NV3" for b in at.button)

@@ -1,0 +1,37 @@
+flowchart TB
+    A["Quản trị, người xếp lịch, nhân viên xem lịch"]
+    B["Người vận hành CLI"]
+    X["Tệp Excel theo mẫu .xlsx"]
+    J["Bộ quy tắc JSON"]
+    W["Ứng dụng Streamlit<br/>Đăng nhập, chọn khoa và chức danh, điều hướng theo vai trò"]
+    G["Lưới lịch trực<br/>Bảng Excel tương tác, dữ liệu sửa chưa lưu"]
+    C["cli/xep_lich.py<br/>Xếp lịch hoặc chỉ kiểm tra lịch"]
+    D["app/domain.py<br/>Quyền theo đơn vị, kỳ lịch, yêu cầu, thông báo, sổ giờ"]
+    S["app/service.py<br/>Đọc tài liệu lịch, chuyển lưới, xếp, kiểm tra và xuất tệp"]
+    DB[("SQLite<br/>Tài khoản và phiên, cấu hình, kỳ, yêu cầu, nhật ký")]
+    I["io_excel và data_builder<br/>Đọc workbook, dựng dữ liệu bài toán"]
+    P["roster_core.optimizer<br/>Mô hình ràng buộc, mục tiêu và OR-Tools CP-SAT"]
+    V["roster_core.validator<br/>Đối chiếu lịch và báo mức độ vi phạm"]
+    E["io_excel.writer<br/>Ghi lịch, bảng kiểm tra và thống kê"]
+    O["Tệp Excel kết quả"]
+    T["Tệp CSV hoặc ICS<br/>Tùy chức năng và vai trò"]
+
+    A --> W
+    W <--> G
+    W --> D
+    G --> S
+    D <--> DB
+    D --> S
+    D --> T
+    B --> C
+    X --> S
+    X --> C
+    S --> I
+    C --> I
+    J --> I
+    I -->|Khi xếp lịch| P
+    I -->|Khi chỉ kiểm tra| V
+    P -->|Kết quả có lưới| V
+    P -->|Chẩn đoán nếu có| E
+    V --> E
+    E --> O

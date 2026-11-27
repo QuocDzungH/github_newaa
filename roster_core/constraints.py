@@ -30,6 +30,21 @@ class ModelBundle:
 DAY_CODES = ("D", "AD")
 
 
+def staff_hours_expr(bundle: ModelBundle, s: str, days: list[int] | None = None):
+    """Tổng giờ của người `s` (ô có sẵn tính theo mã, ô máy xếp theo biến), trên cả kỳ hoặc các ngày `days`."""
+    p = bundle.problem
+    rs = p.ruleset
+    expr = 0
+    for d in (range(p.n_days) if days is None else days):
+        pre = p.prefilled.get((s, d))
+        if pre is not None and (s, d, pre) not in bundle.x:
+            expr += rs.hours_of(pre)
+        for c in ("D", "N", "AD", "CN"):
+            if (s, d, c) in bundle.x:
+                expr += rs.hours_of(c) * bundle.x[s, d, c]
+    return expr
+
+
 def allowed_codes(kind: str) -> tuple[str, ...]:
     # Người dự phòng (OUT4-5) chỉ vào vị trí NV trong tua D/N
     return ("D", "N") if kind == RESERVE else WORK_CODES
@@ -100,13 +115,19 @@ def build_model(problem: Problem, with_slack: bool = False) -> ModelBundle:
                 else:
                     m.Add(ad >= k_ad)
 
+    calls = problem.called_in          # người CN bị gọi vào làm N: không tính vào tua N, vẫn là người CN của ngày
     for d in range(problem.n_days):
-        for shift, need_key in (("D", "D_per_day"), ("N", "N_per_day")):
-            total = sum(x[s, d, shift] for s in bundle.schedulable)
-            lead_total = sum(x[s, d, shift] for s in leads)
-            need = int(cov[need_key])
+        for shift in ("D", "N"):
+            team = [s for s in bundle.schedulable if not (shift == "N" and (s, d) in calls)]
+            total = sum(x[s, d, shift] for s in team)
+            lead_total = sum(x[s, d, shift] for s in team if s in leads)
+            need = problem.need(shift, d)              # ngày sự kiện: nhiều người hơn ngày thường
             if with_slack and tiers:
-                pass                    # thiếu người được tính theo từng chỗ cọc (add_tier_seats)
+                # thiếu người được tính theo từng chỗ cọc (add_tier_seats); ngày sự kiện thêm phần người bổ sung
+                if need > problem.seats(shift):
+                    extra = m.NewIntVar(0, need, f"extra_{shift}_{d}")
+                    bundle.slack[f"extra_{shift}", d] = extra
+                    m.Add(total + extra >= need)
             elif with_slack:
                 short = m.NewIntVar(0, need, f"short_{shift}_{d}")
                 lead_short = m.NewIntVar(0, 1, f"leadshort_{shift}_{d}")
@@ -117,7 +138,7 @@ def build_model(problem: Problem, with_slack: bool = False) -> ModelBundle:
             else:
                 m.Add(total == need)                                   # đủ người mỗi tua
                 m.Add(lead_total >= int(cov["lead_per_shift"]))        # mỗi tua có Lead
-        cn_total = sum(x[s, d, "CN"] for s in inpatient)
+        cn_total = sum(x[s, d, "CN"] for s in inpatient) + problem.n_called_in(d)
         if with_slack:
             cn_short = m.NewIntVar(0, int(cov["CN_per_day"]), f"cnshort_{d}")
             bundle.slack["CN", d] = cn_short
@@ -127,6 +148,18 @@ def build_model(problem: Problem, with_slack: bool = False) -> ModelBundle:
 
     if tiers:
         add_tier_seats(bundle, with_slack)
+
+    if problem.min_hours_hard():
+        # Giờ tối thiểu mỗi kỳ là bắt buộc (khoa bật, K5)
+        lo, _ = problem.hours_range()
+        for s in inpatient:
+            hours = staff_hours_expr(bundle, s)
+            if with_slack:
+                short = m.NewIntVar(0, max(lo, 0), f"hshort_{s}")
+                bundle.slack[f"hours|{s}", -1] = short
+                m.Add(hours + short >= lo)
+            else:
+                m.Add(hours >= lo)
 
     if hard["rest_after_N"]:
         for s in bundle.schedulable:
@@ -159,20 +192,22 @@ def build_model(problem: Problem, with_slack: bool = False) -> ModelBundle:
 def add_tier_seats(bundle: ModelBundle, with_slack: bool) -> None:
     """Thay người theo cọc (kinh nghiệm) trong tua D/N.
 
-    Mỗi tua có các chỗ cọc 1..n (n = số người của tua), mỗi chỗ một người. Người cọc k ngồi chỗ
+    Mỗi tua có các chỗ cọc 1..n (n = số người tua ngày thường), mỗi chỗ một người. Người cọc k ngồi chỗ
     cọc k; khi thiếu người cọc k thì người thay ngồi vào chỗ đó, phải hợp cọc (seats_for).
     Không thay dây chuyền: có người cọc k trong tua thì chỗ cọc k do người cọc k ngồi; riêng người
     thay Lead (NV10) lên đứng đầu tua thì chỗ cọc của họ được người khác thay.
+    Ngày sự kiện (tua đông hơn số chỗ): người vượt số chỗ là người bổ sung, không ngồi chỗ cọc nào.
+    Người CN bị gọi vào làm N không thuộc tua N nên không xét cọc.
     """
     p, m, x = bundle.problem, bundle.model, bundle.x
-    cov = p.ruleset["coverage"]
     reserve_seats = [int(k) for k in p.ruleset["tiers"].get("reserve_slots", [3, 4])]
     staff = {s.code: s for s in p.staff}
     for d in range(p.n_days):
-        for shift, need_key in (("D", "D_per_day"), ("N", "N_per_day")):
-            n_seats = int(cov[need_key])
+        for shift in ("D", "N"):
+            n_seats = p.seats(shift)
+            team = [c for c in bundle.schedulable if not (shift == "N" and (c, d) in p.called_in)]
             seat: dict[int, list[tuple[Staff, cp_model.IntVar]]] = {k: [] for k in range(1, n_seats + 1)}
-            for code in bundle.schedulable:
+            for code in team:
                 s = staff[code]
                 ks = seats_for(s, n_seats, reserve_seats)
                 if not ks:
@@ -185,7 +220,10 @@ def add_tier_seats(bundle: ModelBundle, with_slack: bool) -> None:
                     ys.append(y)
                     if s.tier != k:
                         bundle.tier_moves.append(y)
-                m.Add(sum(ys) == x[code, d, shift])           # đi tua thì ngồi đúng 1 chỗ
+                if p.need(shift, d) > n_seats:
+                    m.Add(sum(ys) <= x[code, d, shift])     # ngày sự kiện: người vượt số chỗ là người bổ sung
+                else:
+                    m.Add(sum(ys) == x[code, d, shift])     # ngày thường: đi tua thì ngồi đúng 1 chỗ
             for k, holders in seat.items():
                 if with_slack:
                     short = m.NewBoolVar(f"seatshort_{shift}_{d}_{k}")
@@ -196,7 +234,7 @@ def add_tier_seats(bundle: ModelBundle, with_slack: bool) -> None:
             lead_seat = {s.code: y for s, y in seat.get(1, [])}
             for k, holders in seat.items():
                 own = [y for s, y in holders if s.tier == k]
-                for code in bundle.schedulable:
+                for code in team:
                     s = staff[code]
                     if s.tier != k:
                         continue

@@ -59,6 +59,8 @@ table.sc-roster td.tot{min-width:50px;background:#fafbfc}
 table.sc-roster td.bad{color:var(--sc-err)}
 table.sc-roster td.err::after{content:"";position:absolute;top:0;right:0;border-style:solid;border-width:0 8px 8px 0;border-color:transparent var(--sc-err) transparent transparent}
 table.sc-roster td.adj::before{content:"✎";position:absolute;left:2px;top:-1px;font-size:9px;font-weight:400}
+table.sc-roster td.call{box-shadow:inset 0 0 0 2px #0070C0}
+table.sc-roster thead th.ev{box-shadow:inset 0 -3px 0 #d97706}
 table.sc-roster td.past{opacity:.55}
 table.sc-roster tr.me th.nm{background:#fff2a8}
 table.sc-roster tr.me td{box-shadow:inset 0 0 0 999px rgba(255,214,0,.22)}
@@ -149,8 +151,13 @@ def roster_html(doc: svc.RosterDoc, me: str | None = None, adjusted: set | None 
     def col_bg(i: int) -> str:
         return HOL_BG if problem.is_holiday(i) else (SUN_BG if days[i].weekday() == 6 else "#fff")
 
-    head = "".join(f'<th style="background:{col_bg(i) if col_bg(i) != "#fff" else "#f7f9fa"}">{d:%d}<br>{dm.wd(d)}</th>'
-                   for i, d in enumerate(days))
+    def head_cell(i: int, d) -> str:
+        ev = problem.event(i)
+        tip = f' title="Ngày sự kiện: cần {problem.need("D", i)}D, {problem.need("N", i)}N"' if ev else ""
+        return (f'<th class="{"ev" if ev else ""}"{tip} style="background:{col_bg(i) if col_bg(i) != "#fff" else "#f7f9fa"}">'
+                f'{d:%d}<br>{dm.wd(d)}</th>')
+
+    head = "".join(head_cell(i, d) for i, d in enumerate(days))
     body, prev_block = [], None
     lo, hi = problem.hours_range()
     for r in doc.raw.rows:
@@ -173,19 +180,31 @@ def roster_html(doc: svc.RosterDoc, me: str | None = None, adjusted: set | None 
                 cls.append("adj")
             if past_before and days[i] < past_before:
                 cls.append("past")
-            cells.append(f'<td class="{" ".join(cls)}" style="background:{bg(c) if c else col_bg(i)}">{escape(c or "")}</td>')
+            tip = ""
+            if (r.code, i) in doc.called_in:
+                cls.append("call")
+                tip = ' title="Trực CN, bị gọi vào làm ca N"'
+            cells.append(f'<td class="{" ".join(cls)}"{tip} style="background:{bg(c) if c else col_bg(i)}">'
+                         f'{escape(c or "")}</td>')
         tot = ""
         if totals:
             bad = s is not None and s.kind == INPATIENT and not (lo <= total <= hi)
             tot = f'<td class="tot {"bad" if bad else ""}">{total}h</td>'
         body.append(f'<tr class="{" ".join(cls_row)}"><th class="nm">{escape(r.code)}{tag}</th>{"".join(cells)}{tot}</tr>')
-    cov = {"D": int(rs["coverage"]["D_per_day"]), "N": int(rs["coverage"]["N_per_day"]), "CN": int(rs["coverage"]["CN_per_day"])}
     pool = [s.code for s in problem.staff if s.kind in (INPATIENT, RESERVE)]
+    cn_need = int(rs["coverage"]["CN_per_day"])
+
+    def count(c: str, i: int) -> int:
+        if c == "CN":                        # người CN của ngày, kể cả người bị gọi vào làm N
+            return sum(1 for code in pool if doc.grid.get((code, i)) == "CN" or (code, i) in doc.called_in)
+        return sum(1 for code in pool if doc.grid.get((code, i)) == c and not (c == "N" and (code, i) in doc.called_in))
+
     foot = ""
-    for c, need in cov.items():
-        tds = "".join(
-            (lambda n: f'<td class="{"low" if n < need else ""}">{n}</td>')(sum(1 for code in pool if doc.grid.get((code, i)) == c))
-            for i in range(len(days)))
+    for c in ("D", "N", "CN"):
+        tds = ""
+        for i in range(len(days)):
+            n, need = count(c, i), (cn_need if c == "CN" else problem.need(c, i))
+            tds += f'<td class="{"low" if n < need else ""}" title="Cần {need}">{n}</td>'
         foot += f'<tr><th class="nm">Tổng {c}</th>{tds}{"<td></td>" if totals else ""}</tr>'
     return (f'<div class="sc-wrap"><table class="sc-roster"><thead><tr><th class="nm">Mã NV</th>{head}'
             f'{"<th>Tổng giờ</th>" if totals else ""}</tr></thead><tbody>{"".join(body)}</tbody>'
@@ -218,9 +237,13 @@ def show_flash() -> None:
 
 
 def guard(fn, *args, ok: str | None = None, **kw):
-    """Gọi một thao tác; lỗi quyền hoặc lỗi nhập hiện thành thông báo dễ hiểu. Trả về kết quả hoặc None."""
+    """Gọi một thao tác; lỗi quyền hoặc lỗi nhập hiện thành thông báo dễ hiểu. Trả về kết quả hoặc None.
+    Người khác vừa lưu cùng kỳ (Conflict): báo và tải lại trang để thấy bản mới."""
     try:
         res = fn(*args, **kw)
+    except dm.Conflict as e:
+        flash("warn", str(e))
+        st.rerun()
     except dm.Denied as e:
         st.error(f"⛔ {e}")
         return None

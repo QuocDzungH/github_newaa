@@ -365,17 +365,19 @@ class RosterGrid {
 
   refreshDaySum(c) {
     const d = this.data;
+    const called = new Set(d.called || []);           // ô CN bị gọi vào làm N: là người CN, không thuộc tua N
     let ad = 0, dd = 0, nn = 0, cn = 0, present = 0;
     for (let i = 0; i < this.R; i++) {
       const v = this.cells[i][c];
       if (!v) continue;
+      const isCall = v === "N" && called.has(`${i}|${c}`);
       if (v === "AD" || d.leave.includes(v)) ad++;
       if (v === "D") dd++;
-      if (v === "N") nn++;
-      if (v === "CN" && d.rows[i].kind === "noi_tru") cn++;
+      if (v === "N" && !isCall) nn++;
+      if ((v === "CN" || isCall) && d.rows[i].kind === "noi_tru") cn++;
       if (d.count_codes.includes(v)) present++;
     }
-    const cov = d.coverage;
+    const cov = (d.coverage_days && d.coverage_days[c]) || d.coverage;
     const set = (k, val, cls, tip) => {
       const td = this.daySum[k] && this.daySum[k][c];
       if (!td) return;
@@ -395,8 +397,9 @@ class RosterGrid {
     const head = this.dayHead[c];
     const derr = this.marks.days[String(c)];
     head.classList.toggle("err", !!derr);
-    head.title = `${d.days[c].wd} ${d.days[c].date}${d.days[c].hol ? " · ngày lễ" : ""} · bấm để chọn cả cột` +
-      (derr ? `\n⚠ ${derr}` : "");
+    head.title = `${d.days[c].wd} ${d.days[c].date}${d.days[c].hol ? " · ngày lễ" : ""}` +
+      `${d.days[c].ev ? ` · ngày sự kiện: ${d.days[c].ev}` : ""} · bấm để chọn cả cột` + (derr ? `\n⚠ ${derr}` : "");
+    head.classList.toggle("ev", !!d.days[c].ev);
   }
 
   refreshRow(i) {

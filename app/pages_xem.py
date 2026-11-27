@@ -135,12 +135,14 @@ def page_my_schedule() -> None:
             st.info("Không có ca nào trong 14 ngày tới.")
         st.download_button("📅 Thêm vào lịch điện thoại (.ics)", dm.ics(_dept(), me), f"lich_truc_{me}.ics",
                            mime="text/calendar", on_click="ignore", width="stretch")
-        ps, ot = dm.overtime(_dept())
-        if me in ot and p in ps:
-            k = ps.index(p)
-            start_bal = ot[me][k - 1][2] if k > 0 else 0
-            ui.html(f"<div class='sc-sub'>Giờ thừa: đầu kỳ <b>{start_bal:+d}h</b> · cuối kỳ <b>{ot[me][k][2]:+d}h</b> "
+        _, ot = dm.overtime(_dept())
+        row = next((r for r in ot.get(me, []) if r.period.id == p.id), None)
+        if row is not None:
+            ui.html(f"<div class='sc-sub'>Giờ thừa: đầu kỳ <b>{row.start:+d}h</b> · cuối kỳ <b>{row.end:+d}h</b> "
                     f"{ui.assume()}</div>")
+        calls = sorted(i for s, i in doc.called_in if s == me)
+        if calls:
+            st.caption("CN bị gọi vào làm N: " + ", ".join(ui.date_label(p.day(i)) for i in calls) + ".")
 
 
 # ============================== 2. Yêu cầu của tôi ==============================
@@ -165,8 +167,12 @@ def page_requests() -> None:
         _tab_prefs(me)
     with t1:
         start = pre[1] if pre and pre[0] == "leave" else dm.today() + timedelta(days=30)
-        dl = dm.leave_deadline(start)
+        dl = dm.leave_deadline(start, _dept())
         st.info(f"Hạn gửi cho kỳ chứa ngày {start:%d/%m}: **{dl:%d/%m/%Y}**. Gửi sau hạn vẫn được nhận, có nhãn “Gửi muộn”.")
+        bal = dm.leave_balance(_dept(), me)
+        ui.html(f"<div class='sc-sub'>Phép năm {bal['year']}: được <b>{bal['total']}</b> ngày ({ui.escape(bal['why'])}), "
+                f"đã dùng hoặc đã xếp <b>{bal['used']}</b>, còn <b>{bal['left']}</b>"
+                + (f", đang chờ duyệt {bal['pending']}" if bal["pending"] else "") + f". {ui.assume()}</div>")
         with st.form("leave_form", clear_on_submit=True):
             a, b = st.columns(2)
             d0 = a.date_input("Từ ngày", start, min_value=dm.today() + timedelta(days=1), format="DD/MM/YYYY")
@@ -177,9 +183,10 @@ def page_requests() -> None:
                 late = ui.guard(dm.submit_leave, _user(), _dept(), me, d0, d1, code, reason)
                 if late is not None:
                     rng = f"{d0:%d/%m}" if d0 == d1 else f"{d0:%d/%m}–{d1:%d/%m}"
-                    ui.flash("info" if late is True and dm.today() > dm.leave_deadline(d0) else "ok",
-                             f"Đã quá hạn {dm.leave_deadline(d0):%d/%m/%Y}. Yêu cầu vẫn được gửi, kèm nhãn “Gửi muộn”."
-                             if dm.today() > dm.leave_deadline(d0) else
+                    dl0 = dm.leave_deadline(d0, _dept())
+                    ui.flash("info" if dm.today() > dl0 else "ok",
+                             f"Đã quá hạn {dl0:%d/%m/%Y}. Yêu cầu vẫn được gửi, kèm nhãn “Gửi muộn”."
+                             if dm.today() > dl0 else
                              f"Đã gửi yêu cầu nghỉ {rng}. Bạn sẽ nhận thông báo khi được duyệt.")
                     st.rerun()
         st.subheader("Đã gửi")
@@ -343,19 +350,34 @@ def page_team() -> None:
 # ============================== 4. Giờ của tôi ==============================
 
 def page_my_hours() -> None:
-    st.title("Giờ của tôi")
+    st.title("Giờ, phép của tôi")
     if not _need_staff_code():
         return
     me = _staff()
-    ps, ot = dm.overtime(_dept())
-    if me not in ot:
+    bal = dm.leave_balance(_dept(), me)
+    calls = dm.call_in_counts(_dept(), dm.today().year).get(me, 0)
+    _, ot = dm.overtime(_dept())
+    vals = ot.get(me, [])
+    last = vals[-1] if vals else None
+    ui.kpis([
+        (f"Số dư giờ thừa {ui.assume()}", f"{last.end:+d}h" if last else "–",
+         f"cuối {last.period.label}. Dương: được nghỉ bù; âm: còn nợ giờ." if last else "chưa có kỳ đã chốt", ""),
+        (f"Phép năm {bal['year']} còn lại {ui.assume()}", f"{bal['left']}/{bal['total']}",
+         f"đã dùng hoặc đã xếp {bal['used']} ngày" + (f", chờ duyệt {bal['pending']}" if bal["pending"] else ""),
+         "warn" if bal["left"] < 0 else ""),
+        (f"CN bị gọi vào năm {dm.today().year}", str(calls), "số lần trực CN bị gọi vào làm N", ""),
+        ("Quá hạn nghỉ bù", f"{last.overdue}h" if last and last.overdue else "0h",
+         f"giờ thừa năm {last.overdue_year} chưa nghỉ" if last and last.overdue else "không có", "warn"
+         if last and last.overdue else ""),
+    ])
+    st.caption(f"Phép năm: {bal['why']}.")
+    if not vals:
         st.info("Chưa có kỳ nào được chốt có tên bạn.")
         return
-    vals = ot[me]
-    ui.kpis([(f"Số dư giờ thừa cuối {ps[-1].label} {ui.assume()}", f"{vals[-1][2]:+d}h",
-              "Dương: được nghỉ bù. Âm: còn nợ giờ.", "")])
-    df = pd.DataFrame([{"Kỳ": p.label, "Giờ làm": h, "Thừa": f"{x:+d}h", "Số dư": f"{b:+d}h"} for p, (h, x, b) in zip(ps, vals)])
-    st.line_chart(pd.DataFrame({"Số dư (giờ)": [b for _, _, b in vals]}, index=[p.label for p in ps]))
+    df = pd.DataFrame([{"Kỳ": r.period.label, "Số dư đầu": f"{r.start:+d}h", "Giờ tính": r.hours,
+                        "Nghỉ bù (NB)": r.nb, "Định mức": r.quota, "Thừa / thiếu": f"{r.delta:+d}h",
+                        "Điều chỉnh": f"{r.adjust:+d}h" if r.adjust else "", "Số dư cuối": f"{r.end:+d}h"} for r in vals])
+    st.line_chart(pd.DataFrame({"Số dư (giờ)": [r.end for r in vals]}, index=[r.period.label for r in vals]))
     st.dataframe(df, hide_index=True, width="stretch")
-    st.caption("Giờ thừa tháng = giờ làm − định mức. Số dư cuối kỳ = số dư đầu kỳ + giờ thừa tháng. "
-               "Chỉ tính các kỳ đã chốt. Khoa chưa xác nhận cách tính.")
+    st.caption("Thừa / thiếu của kỳ = giờ tính − giờ nghỉ bù (NB) − định mức. Số dư cuối kỳ = số dư đầu kỳ + thừa / thiếu "
+               "+ điều chỉnh của người xếp lịch. Chỉ tính các kỳ đã chốt. Khoa chưa xác nhận cách tính.")

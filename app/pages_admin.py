@@ -1,5 +1,8 @@
-"""Các trang quản trị: khoa, tài khoản, gán vai trò."""
+"""Các trang quản trị: khoa, tài khoản, gán vai trò, sao lưu dữ liệu."""
 from __future__ import annotations
+
+from datetime import datetime
+from functools import partial
 
 import pandas as pd
 import streamlit as st
@@ -7,6 +10,8 @@ import streamlit as st
 from app import domain as dm
 from app import service as svc
 from app import ui
+
+RESET_WORD = "DAT LAI"
 
 
 def _user() -> str:
@@ -191,3 +196,53 @@ def page_roles() -> None:
         c[3].write(a["staff"] or "–")
         if c[4].button("Bỏ khỏi khoa", key=f"ua_{a['username']}_{a['dept']}"):
             _confirm_unassign(a["username"], a["dept"])
+
+
+def _logout_all(info: str) -> None:
+    """Sau khi khôi phục / đặt lại, mọi phiên cũ bị xóa: đưa quản trị về trang đăng nhập với thông báo."""
+    ss = st.session_state
+    for k in list(ss.keys()):
+        del ss[k]
+    ss["login_info"] = info
+    st.rerun()
+
+
+def page_data() -> None:
+    st.title("Sao lưu dữ liệu")
+    st.caption("Toàn bộ dữ liệu của app (khoa, tài khoản, kỳ lịch, yêu cầu, nhật ký) nằm trong một file CSDL trên máy này: "
+               f"`{dm.store.db_path()}`. Chỉ dữ liệu giả lập; không đưa file này lên GitHub hay dịch vụ ngoài.")
+    with st.container(border=True):
+        st.subheader("Tải file sao lưu")
+        st.caption("Nên tải trước và sau mỗi buổi thử với người dùng. File .db mở lại được bằng nút “Khôi phục” bên dưới.")
+        st.download_button("⬇️ Tải file sao lưu (.db)", data=partial(dm.backup_db, st.session_state["user"]),
+                           file_name=f"sc04_sao_luu_{datetime.now():%Y%m%d_%H%M}.db", mime="application/octet-stream",
+                           on_click="ignore", type="primary")
+    with st.container(border=True):
+        st.subheader("Khôi phục từ file sao lưu")
+        st.warning("Khôi phục **thay toàn bộ** dữ liệu hiện tại bằng dữ liệu trong file. Máy tự sao lưu dữ liệu hiện tại "
+                   "trước (xem danh sách bên dưới). Mọi người, kể cả bạn, phải đăng nhập lại.")
+        up = st.file_uploader("File sao lưu (.db, tối đa 5 MB)", type=["db"], key="restore_file")
+        ok = st.checkbox("Tôi hiểu dữ liệu hiện tại sẽ được thay bằng file này.", key="restore_ok")
+        if st.button("Khôi phục", disabled=up is None or not ok):
+            if ui.guard(dm.restore_db, st.session_state["user"], up.getvalue()):
+                _logout_all("Đã khôi phục dữ liệu từ file sao lưu. Đăng nhập lại.")
+    with st.container(border=True):
+        st.subheader("Đặt lại dữ liệu demo")
+        st.caption("Xóa toàn bộ dữ liệu, tạo lại khoa, tài khoản demo (mật khẩu “demo”) và các kỳ lịch giả lập như lúc "
+                   "mới cài. Máy tự sao lưu dữ liệu hiện tại trước. Mất khoảng 20–30 giây.")
+        word = st.text_input(f"Gõ {RESET_WORD} để xác nhận", key="reset_word")
+        if st.button("Đặt lại dữ liệu demo", disabled=word.strip().upper() != RESET_WORD):
+            with st.spinner("Đang tạo lại dữ liệu giả lập (xếp 2 kỳ lịch)…"):
+                done = ui.guard(dm.reset_demo, st.session_state["user"])
+            if done:
+                _logout_all("Đã đặt lại dữ liệu demo. Đăng nhập lại (mật khẩu “demo”).")
+    with st.expander("Bản tự sao lưu trước khi khôi phục / đặt lại"):
+        files = dm.auto_backups(st.session_state["user"])
+        if not files:
+            st.caption("Chưa có bản nào.")
+        for f in files:
+            a, b = st.columns([4, 1.4], vertical_alignment="center")
+            a.write(f"{f['name']} · {f['at']:%d/%m/%Y %H:%M} · {f['size'] // 1024} KB")
+            b.download_button("⬇️ Tải", data=partial(dm.auto_backup_bytes, st.session_state["user"], f["name"]),
+                              file_name=f["name"], key=f"bk_{f['name']}", on_click="ignore", width="stretch")
+        st.caption(f"Giữ {dm.store.BACKUP_KEEP} bản mới nhất trong `{dm.store.backup_dir()}`.")

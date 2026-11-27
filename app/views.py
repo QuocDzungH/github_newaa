@@ -6,7 +6,7 @@ import streamlit as st
 
 from roster_core.fairness import spread, staff_stats
 from roster_core.models import INFEASIBLE, STATUS_TEXT, Problem, Violation
-from roster_core.validator import CANH_BAO, LOI, RULES, summary
+from roster_core.validator import CANH_BAO, LOI, RULES, active_rules, summary
 
 
 def render_solve_message(info: dict | None) -> None:
@@ -27,7 +27,7 @@ def render_solve_message(info: dict | None) -> None:
 
 
 def render_metrics(problem: Problem, grid: dict, violations: list[Violation], wall_time: float | None) -> None:
-    ok, total, warns = summary(violations)
+    ok, total, warns = summary(violations, problem.ruleset.data)
     stats = staff_stats(problem, grid)
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("Quy tắc bắt buộc đạt", f"{ok}/{total}", help="Kiểm tra lại mỗi khi bạn sửa bảng.")
@@ -39,7 +39,7 @@ def render_metrics(problem: Problem, grid: dict, violations: list[Violation], wa
     c4.metric("Máy xếp lần gần nhất", f"{wall_time:.1f} giây" if wall_time is not None else "chưa xếp")
 
 
-ASSUMED = {"V9", "W1", "W2"}     # quy tắc khoa chưa xác nhận: hiện nhãn "giả định"
+ASSUMED = {"V9", "V11", "W1", "W2"}     # quy tắc khoa chưa xác nhận: hiện nhãn "giả định"
 
 
 def render_checks(problem: Problem, grid: dict, violations: list[Violation], log: list[dict] | None = None) -> None:
@@ -59,11 +59,15 @@ def render_checks(problem: Problem, grid: dict, violations: list[Violation], log
         failed: dict[str, list[Violation]] = {}
         for v in violations:
             failed.setdefault(v.rule, []).append(v)
+        on = active_rules(problem.ruleset.data)
         table = []
         for k, text in RULES.items():
             n = len(failed.get(k, []))
             kind = "Bắt buộc" if k.startswith("V") else "Nên có"
-            state = "✅ Đạt" if n == 0 else (f"❌ Vi phạm ({n})" if k.startswith("V") else f"⚠️ Cảnh báo ({n})")
+            if k.startswith("V") and k not in on:
+                state = "➖ Không áp dụng (khoa tắt)"
+            else:
+                state = "✅ Đạt" if n == 0 else (f"❌ Vi phạm ({n})" if k.startswith("V") else f"⚠️ Cảnh báo ({n})")
             table.append({"Mã": k, "Quy tắc": text, "Loại": kind, "Kết quả": state,
                           "Ghi chú": "giả định (khoa chưa xác nhận)" if k in ASSUMED else ""})
         st.dataframe(pd.DataFrame(table), hide_index=True, width="stretch")
@@ -85,7 +89,7 @@ def render_checks(problem: Problem, grid: dict, violations: list[Violation], log
             return
         sdf = pd.DataFrame([{
             "Mã NV": s.code, "Tua": s.group, "Cọc": s.tier, "Ca D": s.D, "Ca N": s.N, "AD": s.AD, "CN": s.CN,
-            "Nghỉ": s.leave, "Chủ nhật đi làm": s.sundays_worked, "Tổng giờ": s.hours,
+            "CN bị gọi vào": s.cn_called, "Nghỉ": s.leave, "Chủ nhật đi làm": s.sundays_worked, "Tổng giờ": s.hours,
             "Chênh so với định mức": s.hours - s.quota} for s in stats])
         st.dataframe(sdf, hide_index=True, width="stretch")
         st.bar_chart(sdf.set_index("Mã NV")[["Tổng giờ"]])

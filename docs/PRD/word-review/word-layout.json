@@ -1,0 +1,89 @@
+{
+  "pages": 53,
+  "sections": 3,
+  "tables": 36,
+  "contents": 1,
+  "figure_lists": 1,
+  "figures": [
+    {
+      "caption": "Hình 1. Quy trình lập và sử dụng lịch trực",
+      "picture_page": 9,
+      "caption_page": 9,
+      "description_page": 9,
+      "width_pt": 344.75,
+      "height_pt": 595.25
+    },
+    {
+      "caption": "Hình 2. Tác nhân và nhóm chức năng",
+      "picture_page": 12,
+      "caption_page": 12,
+      "description_page": 12,
+      "width_pt": 453.5,
+      "height_pt": 416.55
+    },
+    {
+      "caption": "Hình 3. Vòng đời kỳ lịch trên giao diện web",
+      "picture_page": 21,
+      "caption_page": 21,
+      "description_page": 21,
+      "width_pt": 453.5,
+      "height_pt": 341.0
+    },
+    {
+      "caption": "Hình 4. Kiến trúc ứng dụng SC-04",
+      "picture_page": 29,
+      "caption_page": 29,
+      "description_page": 29,
+      "width_pt": 411.85,
+      "height_pt": 595.25
+    },
+    {
+      "caption": "Hình 5. Luồng xếp lịch với OR-Tools CP-SAT",
+      "picture_page": 33,
+      "caption_page": 33,
+      "description_page": 33,
+      "width_pt": 453.5,
+      "height_pt": 380.35
+    },
+    {
+      "caption": "Hình 6. Lưu nháp và chốt một kỳ lịch",
+      "picture_page": 35,
+      "caption_page": 35,
+      "description_page": 35,
+      "width_pt": 453.5,
+      "height_pt": 462.75
+    },
+    {
+      "caption": "Hình 7. Trạng thái yêu cầu đổi hoặc nhường ca",
+      "picture_page": 38,
+      "caption_page": 38,
+      "description_page": 38,
+      "width_pt": 607.0,
+      "height_pt": 385.5
+    },
+    {
+      "caption": "Hình 8. Điều hướng theo tài khoản và vai trò",
+      "picture_page": 41,
+      "caption_page": 41,
+      "description_page": 41,
+      "width_pt": 453.5,
+      "height_pt": 472.15
+    },
+    {
+      "caption": "Hình 9. Quan hệ logic giữa các bảng SQLite chính",
+      "picture_page": 43,
+      "caption_page": 43,
+      "description_page": 43,
+      "width_pt": 453.5,
+      "height_pt": 552.55
+    },
+    {
+      "caption": "Hình 10. Luồng đọc, xử lý và xuất Excel từ CLI",
+      "picture_page": 48,
+      "caption_page": 48,
+      "description_page": 48,
+      "width_pt": 321.45,
+      "height_pt": 595.25
+    }
+  ]
+}

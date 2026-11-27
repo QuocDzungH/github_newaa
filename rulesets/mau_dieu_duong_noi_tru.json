@@ -32,6 +32,8 @@
     "tier_substitution_note": "Thay người theo cọc trong tua D/N: xem mục tiers. Khoa góp ý 18/11/2026 (gần như bắt buộc).",
     "respect_leave": true,
     "keep_prefilled_cells": true,
+    "min_hours_hard": false,
+    "min_hours_hard_note": "Bật (true): giờ tối thiểu mỗi kỳ (hours_target.min_hours) là bắt buộc, dưới mức là lỗi V11. Khoa góp ý 18/11/2026 (K5); nhóm để tắt cho đến khi khoa xác nhận cách căn chỉnh tháng có 5 Chủ nhật.",
     "hc_leave_cover": true,
     "hc_leave_cover_note": "Người khối hành chính (hc_regex) nghỉ (P, M, L...) vào ngày làm việc nào thì khối nội trú phải có ít nhất bấy nhiêu người làm AD ngày đó. Nhóm yêu cầu 19/11/2026, chưa ghi người xác nhận ở khoa."
   },
@@ -75,6 +77,10 @@
   },
 
   "preferences": {"max_per_staff": 6, "gia_dinh": true, "note": "Nguyện vọng ca nhân viên gửi trên app cho kỳ còn Nháp: muốn nghỉ, muốn D, muốn N, không muốn đêm. Máy cố đáp ứng, không bảo đảm. Tối đa 6 nguyện vọng mỗi người mỗi kỳ (nhóm đặt, chờ khoa xác nhận)."},
+
+  "leave_policy": {"annual_days": 12, "seniority_step_years": 5, "seniority_repeat": true, "deadline_day": 10, "gia_dinh": true, "note": "Phép năm theo năm dương lịch, không cộng phép tồn. Cứ đủ 5 năm làm việc thêm 1 ngày (theo Bộ luật Lao động; khoa còn hỏi cộng một lần hay mỗi 5 năm, câu 6.1). Hạn gửi đơn nghỉ: ngày 10 của tháng bắt đầu kỳ (câu 6.2)."},
+
+  "ot_ledger": {"solver_uses_balance": false, "max_payback_hours": 16, "deadline_month": 3, "gia_dinh": true, "note": "Sổ ghi nợ giờ (K9): thừa/thiếu của kỳ = giờ tính - giờ NB - định mức, cộng dồn qua các kỳ đã chốt. Giờ thừa năm X còn lại sau kỳ tháng 3 năm X+1 được báo quá hạn (câu 2.3 chưa trả lời). solver_uses_balance: máy xếp ít giờ hơn (tối đa max_payback_hours, không dưới min_hours) cho người còn giờ thừa (câu 2.2 chưa trả lời)."},
 
   "solver": {"time_limit_seconds": 20, "workers": 8, "seed": 1}
 }

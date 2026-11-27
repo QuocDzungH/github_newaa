@@ -25,6 +25,9 @@ C_TOTAL = "FFFFE699"       # cột Tổng số giờ
 C_LABEL = "FFBFBFBF"       # nhãn các dòng tổng hợp
 C_SUB_LEAD = "FFF4B183"    # NV thay Lead đứng đầu tua
 HOLIDAY_FILL = "FFE59EDD"  # tím hồng: màu tô cột ngày lễ khi máy tạo file (file của khoa có thể dùng sắc khác)
+# Xanh dương: ô CN bị gọi vào làm ca N. Khoa nói "tô BLUE", chưa chốt mã màu (giả định: Light Blue của Excel,
+# để chữ đen vẫn đọc được). Máy đọc file nhận mọi sắc xanh dương (reader.is_call_in_color).
+CN_CALL_FILL = "FF00B0F0"
 CF_COLORS = {              # 4 quy tắc định dạng có điều kiện của file mẫu, theo thứ tự ưu tiên
     "P": "FFB4A7E5",
     "CN": "FF5BC0DE",

@@ -9,7 +9,7 @@ from __future__ import annotations
 from ortools.sat.python import cp_model
 
 from . import preferences as pf
-from .constraints import ModelBundle
+from .constraints import ModelBundle, staff_hours_expr
 from .models import INPATIENT, RESERVE
 
 
@@ -36,20 +36,6 @@ def ad_target_for(problem, d: int) -> int:
     if problem.is_saturday(d):
         return int(t["saturday"])
     return int(t["weekday"])
-
-
-def staff_hours_expr(bundle: ModelBundle, s: str, days: list[int] | None = None):
-    p = bundle.problem
-    rs = p.ruleset
-    expr = 0
-    for d in (range(p.n_days) if days is None else days):
-        pre = p.prefilled.get((s, d))
-        if pre is not None and (s, d, pre) not in bundle.x:
-            expr += rs.hours_of(pre)
-        for c in ("D", "N", "AD", "CN"):
-            if (s, d, c) in bundle.x:
-                expr += rs.hours_of(c) * bundle.x[s, d, c]
-    return expr
 
 
 def _spread(m: cp_model.CpModel, vals: list, ub: int, name: str):
@@ -120,12 +106,13 @@ def add_objective(bundle: ModelBundle) -> None:
     if bundle.tier_moves:
         terms.append(w["tier_substitute"] * sum(bundle.tier_moves))
 
-    # 6. Tổng giờ gần định mức tháng, phạt thêm khi ra ngoài khoảng cho phép (200–216h)
+    # 6. Tổng giờ gần định mức tháng, phạt thêm khi ra ngoài khoảng cho phép (200–216h).
+    #    staff_targets: mục tiêu riêng của người còn giờ thừa (ưu tiên nghỉ bù, khoa bật), không đổi khoảng cho phép.
     quota = p.monthly_quota()
     lo, hi = p.hours_range()
     for s in inpatient:
         hours = staff_hours_expr(bundle, s.code)
-        dev = _abs_dev(m, hours, quota, 400, f"hdev_{s.code}")
+        dev = _abs_dev(m, hours, int(p.staff_targets.get(s.code, quota)), 400, f"hdev_{s.code}")
         out = m.NewIntVar(0, 400, f"hout_{s.code}")
         m.Add(out >= lo - hours)
         m.Add(out >= hours - hi)

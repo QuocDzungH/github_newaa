@@ -1,0 +1,29 @@
+@startuml
+skinparam defaultFontName Arial
+skinparam defaultFontSize 15
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 180
+skinparam padding 4
+hide footbox
+' Quy trình lập và sử dụng lịch trực
+start
+:Chọn khoa và chức danh được phân công;
+:Tạo kỳ mới hoặc nhập Excel mẫu;
+repeat
+  :Xếp bằng máy hoặc chỉnh tay;
+  :Đọc vi phạm và lưu thay đổi vào bản nháp;
+repeat while (Cần chỉnh tiếp?) is (Có) not (Không)
+if (Hết lỗi hoặc xác nhận vẫn chốt?) then (Có)
+  :Chốt lịch để nhân viên được xem;
+else (Không)
+  :Giữ kỳ ở trạng thái Nháp;
+  stop
+endif
+if (Cần sửa sau chốt?) then (Có)
+  :Xem trước và xử lý yêu cầu\nhoặc điều chỉnh trực tiếp;
+  :Thông báo trong ứng dụng\ncho người bị đổi ô lịch;
+endif
+stop
+@enduml

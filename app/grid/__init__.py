@@ -88,13 +88,22 @@ def payload_of(doc, problem: Problem, violations: list[Violation]) -> dict:
     legend += [{"color": c, "text": text} for c, text in paint]
 
     hours = {c: rs.hours_of(c) for c in sorted(rs.valid_codes)}
+    cn_need = int(rs["coverage"]["CN_per_day"])
+
+    def ev(i: int) -> str | None:
+        return f"cần {problem.need('D', i)}D, {problem.need('N', i)}N" if problem.event(i) else None
+
     return {
         "doc_id": doc.version,
         "dept": doc.layout.dept or "KHOA SẢN",
         "title": doc.layout.title or month_title(days),
         "notes": doc.layout.notes[:2],
         "days": [{"n": f"{d:%d}", "wd": WEEKDAY[d.weekday()], "date": f"{d:%d/%m}", "sun": d.weekday() == 6,
-                  "hol": hol(i)} for i, d in enumerate(days)],
+                  "hol": hol(i), "ev": ev(i)} for i, d in enumerate(days)],
+        # số người cần mỗi ngày (ngày sự kiện cần nhiều hơn); ô CN bị gọi vào làm N (không tính vào tua N)
+        "coverage_days": [{"D": problem.need("D", i), "N": problem.need("N", i), "CN": cn_need}
+                          for i in range(len(days))],
+        "called": [f"{row_index[s]}|{d}" for s, d in sorted(getattr(doc, "called_in", set())) if s in row_index],
         "hist_days": [{"n": f"{d:%d}", "wd": WEEKDAY[d.weekday()], "date": f"{d:%d/%m}"} for d in hdays],
         "rows": [{
             "code": r.code, "title": r.title, "block": r.block or "",

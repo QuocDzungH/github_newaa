@@ -54,7 +54,7 @@ def main(argv: list[str] | None = None) -> int:
         print("  -", msg)
 
     if result.grid:
-        ok, total, warns = summary(violations)
+        ok, total, warns = summary(violations, ruleset.data)
         print(f"Validator độc lập: đạt {ok}/{total} quy tắc bắt buộc, {warns} cảnh báo.")
         for v in violations:
             if v.severity == LOI:

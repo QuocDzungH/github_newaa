@@ -1,8 +1,9 @@
 """Các trang của người xếp lịch (vai trò XEP_LICH): kỳ lịch, xếp / sửa, điều chỉnh sau chốt,
-yêu cầu nghỉ chờ duyệt, giờ thừa, nhập / xuất Excel."""
+yêu cầu nghỉ chờ duyệt, giờ thừa và nghỉ bù, nhân sự, nhập / xuất Excel, điều kiện xếp lịch."""
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import timedelta
 from functools import partial
 
 import pandas as pd
@@ -14,6 +15,7 @@ from app import ui
 from app.grid import payload_of, roster_grid
 from app.views import render_checks, render_metrics, render_solve_message
 from roster_core import preferences as pf
+from roster_core.models import INPATIENT
 
 
 def _user() -> str:
@@ -138,6 +140,72 @@ def _grid_edits(key: str) -> dict:
     return edits if isinstance(edits, dict) else {}
 
 
+def _has_edits(edits: dict | None) -> bool:
+    return bool((edits or {}).get("cells") or (edits or {}).get("fills"))
+
+
+def _rebase(edits: dict, old_codes: list[str], new_codes: list[str]) -> dict:
+    """Phần đang sửa (khóa "dòng|ngày" theo danh sách nhân sự cũ) đổi sang số dòng của danh sách mới.
+    Người không còn trong danh sách thì bỏ phần sửa của họ."""
+    idx = {c: i for i, c in enumerate(new_codes)}
+    out: dict = {"cells": {}, "fills": {}}
+    for part in ("cells", "fills"):
+        for key, v in (edits.get(part) or {}).items():
+            try:
+                i, d = (int(x) for x in str(key).split("|"))
+            except ValueError:
+                continue
+            if 0 <= i < len(old_codes) and old_codes[i] in idx:
+                out[part][f"{idx[old_codes[i]]}|{d}"] = v
+    return out
+
+
+def _sync_with_saved(p: dm.Period, saved: svc.RosterDoc) -> dict:
+    """Trạng thái phần đang sửa của kỳ. Kỳ vừa được lưu bản mới (người khác, hoặc duyệt nghỉ điền vào Nháp):
+    giữ các ô đang sửa trên bản mới và ghi lại các ô cả hai cùng sửa để báo."""
+    codes = [r.code for r in saved.raw.rows]
+    stt = st.session_state.setdefault(f"xep_{p.id}", {"gen": 0, "init": {}, "last": {}, "ver": saved.version,
+                                                      "codes": codes, "base": dict(saved.grid)})
+    if stt["ver"] == saved.version:
+        return stt
+    pending = stt.get("last") or {}
+    if _has_edits(pending):
+        moved = _rebase(pending, stt.get("codes") or codes, codes)
+        old = stt.get("base") or {}
+        both = []
+        for key, val in (moved.get("cells") or {}).items():
+            i, d = (int(x) for x in key.split("|"))
+            cell = (codes[i], d)
+            if saved.grid.get(cell) != old.get(cell):
+                both.append((cell, saved.grid.get(cell), (val[0] or None) if isinstance(val, (list, tuple)) else None))
+        n = len(dm.diff_grid(saved.grid, svc.with_edits(saved, moved).grid))
+        stt["notice"] = {"by": p.saved_by, "at": p.saved_at, "n": n, "both": both}
+        stt.update(gen=stt["gen"] + 1, init=moved, last=moved, ver=saved.version, codes=codes, base=dict(saved.grid))
+    else:
+        stt.update(gen=stt["gen"] + 1, init={}, last={}, ver=saved.version, codes=codes, base=dict(saved.grid))
+        stt.pop("notice", None)
+    return stt
+
+
+def _render_notice(p: dm.Period, stt: dict) -> None:
+    nt = stt.get("notice")
+    if not nt:
+        return
+    with st.container(border=True):
+        at = f" lúc {nt['at'][11:16]}" if nt.get("at") else ""
+        st.warning(f"⚠️ Kỳ này vừa được **{nt.get('by') or 'người khác'}** lưu{at}. Bảng đã tải bản mới nhất; "
+                   f"**{nt['n']} ô bạn đang sửa** (chưa lưu) vẫn được giữ. Xem lại rồi bấm Lưu nháp, "
+                   "hoặc “Bỏ … ô chưa lưu” để lấy đúng bản vừa lưu.")
+        if nt["both"]:
+            items = [f"{s} {ui.date_label(p.day(d))}: bản đã lưu {dm.show(theirs)}, bạn đang sửa {dm.show(mine)}"
+                     for (s, d), theirs, mine in nt["both"][:8]]
+            st.markdown("**Ô cả hai cùng sửa** (bảng đang hiện bản của bạn):\n" + "\n".join(f"- {x}" for x in items)
+                        + (f"\n- … và {len(nt['both']) - 8} ô khác" if len(nt["both"]) > 8 else ""))
+        if st.button("Đã xem", key=f"notice_ok_{p.id}"):
+            stt.pop("notice", None)
+            st.rerun()
+
+
 def _pick_period() -> dm.Period:
     ps = dm.periods(_dept())
     pid = st.session_state.get("pid")
@@ -151,7 +219,7 @@ def _pick_period() -> dm.Period:
 
 
 @st.dialog("Chốt lịch")
-def _lock_dialog(pid: int) -> None:
+def _lock_dialog(pid: int, version: str) -> None:
     p = dm.period(pid)
     errs = dm.errors(dm.load_doc(pid))
     st.write(f"Chốt **{p.label}** ({p.range})? Sau khi chốt, nhân viên thấy lịch ngay. "
@@ -161,7 +229,8 @@ def _lock_dialog(pid: int) -> None:
         ok = ui.confirm_box(errs, "lock_ok", "Tôi đã xem lỗi và vẫn chốt lịch. Nhân viên sẽ thấy lịch ngay sau khi chốt.")
     a, b = st.columns(2)
     if a.button("Chốt lịch", type="primary", disabled=not ok, width="stretch"):
-        if ui.guard(dm.lock, _user(), pid, confirm_errors=bool(errs), ok=f"Đã chốt {p.label}. Nhân viên đã thấy lịch."):
+        if ui.guard(dm.lock, _user(), pid, confirm_errors=bool(errs), base_version=version,
+                    ok=f"Đã chốt {p.label}. Nhân viên đã thấy lịch."):
             st.rerun()
     if b.button("Quay lại sửa", width="stretch"):
         st.rerun()
@@ -192,9 +261,8 @@ def page_edit() -> None:
     if p.locked:
         return _edit_locked(p, saved)
 
-    stt = st.session_state.setdefault(f"xep_{p.id}", {"gen": 0, "init": {}, "last": {}, "ver": saved.version})
-    if stt["ver"] != saved.version:
-        stt.update(gen=stt["gen"] + 1, init={}, last={}, ver=saved.version)
+    stt = _sync_with_saved(p, saved)
+    _render_notice(p, stt)
     key = f"grid_{p.id}_{saved.version}_{stt['gen']}"
     if key not in st.session_state and stt["last"] and stt["last"] != stt["init"]:
         # quay lại trang sau khi đi trang khác: giữ phần đã sửa chưa lưu
@@ -214,7 +282,7 @@ def page_edit() -> None:
                             help="Giữ nguyên ô có sẵn, ô bạn đã nhập và ô bạn đã xóa; máy xếp các ô còn lại.")
         save = c[1].button(f"💾 Lưu nháp ({dirty})", type="primary", disabled=not dirty, width="stretch")
         c[2].download_button("⬇️ Tải file Excel", width="stretch", on_click="ignore",
-                             data=partial(svc.export_doc, cur, violations, p.solve_sec or 0.0),
+                             data=partial(dm.export_period, p.id, cur, violations, p.solve_sec or 0.0),
                              file_name=("NHAP_" + svc.download_name(cur)))
         lock = c[3].button("🔒 Chốt lịch", width="stretch")
         reason = c[4].text_input("Lý do sửa (không bắt buộc, ghi vào nhật ký)", key=f"reason_{p.id}",
@@ -224,33 +292,42 @@ def page_edit() -> None:
         if dirty:
             if st.button(f"↩ Bỏ {dirty} ô chưa lưu", type="tertiary"):
                 stt.update(gen=stt["gen"] + 1, init={}, last={})
+                stt.pop("notice", None)
                 st.rerun()
 
     if solve:
+        targets = dm.payback_targets(p, cur)
         with st.spinner("Đang xếp lịch… thường mất dưới 1 phút. Không cần bấm lại."):
-            out = svc.solve_doc(cur, st.session_state.get("time_limit", 20), prefs=dm.pref_map(p))
+            out = svc.solve_doc(cur, st.session_state.get("time_limit", 20), prefs=dm.pref_map(p), targets=targets)
         from roster_core.validator import summary
         st.session_state["solve_info"] = {
             "status": out.result.status, "ok": out.doc is not None, "wall_time": out.result.wall_time,
-            "explanations": out.result.explanations, "verified": summary(out.violations)[:2] if out.doc else None}
+            "explanations": out.result.explanations, "payback": targets,
+            "verified": summary(out.violations, svc.rs(out.doc).data)[:2] if out.doc else None}
         if out.doc is not None:
             dm.save_solve_time(p.id, out.result.wall_time)
             stt.update(gen=stt["gen"] + 1, init=_edits_from(saved, out.doc))
             stt["last"] = stt["init"]
         st.rerun()
     if save:
-        n = ui.guard(dm.save_draft, _user(), p.id, cur, reason)
-        if n:
+        n = ui.guard(dm.save_draft, _user(), p.id, cur, reason, base_version=saved.version)
+        if n is not None:
             stt.update(gen=stt["gen"] + 1, init={}, last={})
+            stt.pop("notice", None)
             ui.flash("ok", f"Đã lưu nháp {n} ô. Lịch chưa chốt, nhân viên chưa thấy thay đổi.")
             st.rerun()
     if lock:
         if dirty:
             st.warning(f"⚠️ Còn {dirty} ô chưa lưu. Bấm Lưu nháp trước khi chốt.")
         else:
-            _lock_dialog(p.id)
+            _lock_dialog(p.id, saved.version)
 
-    render_solve_message(st.session_state.pop("solve_info", None))
+    info = st.session_state.pop("solve_info", None)
+    render_solve_message(info)
+    if info and info.get("ok") and info.get("payback"):
+        pb = info["payback"]
+        st.caption(f"Ưu tiên nghỉ bù {ui.assume()}: máy đặt mục tiêu giờ thấp hơn cho {len(pb)} người còn giờ thừa: "
+                   + ", ".join(f"{s} {h}h" for s, h in sorted(pb.items())) + ".", unsafe_allow_html=True)
     render_metrics(problem, cur.grid, violations, p.solve_sec)
     render_prefs(p, cur)
     st.caption("📱 Bảng lịch rộng, nên sửa trên máy tính. Gõ mã vào ô, kéo để chọn vùng, kéo góc ô để điền tiếp, "
@@ -264,14 +341,15 @@ def _edit_locked(p: dm.Period, doc: svc.RosterDoc) -> None:
     with st.container(border=True):
         c = st.columns([1, 1, 3], vertical_alignment="center")
         c[0].download_button("⬇️ Tải file Excel", width="stretch", on_click="ignore",
-                             data=partial(svc.export_doc, doc, violations, p.solve_sec or 0.0),
+                             data=partial(dm.export_period, p.id, doc, violations, p.solve_sec or 0.0),
                              file_name=svc.download_name(doc))
         if c[1].button("🔓 Mở lại chốt", width="stretch"):
             _unlock_dialog(p.id)
         c[2].caption("Sửa giữa tháng mà không mở lại chốt: dùng trang “Điều chỉnh sau chốt”.")
     render_metrics(problem, doc.grid, violations, p.solve_sec)
     render_prefs(p, doc)
-    ui.legend(extra="<span>✎ đổi sau chốt</span><span>Góc đỏ = lỗi</span>")
+    ui.legend(extra="<span>✎ đổi sau chốt</span><span>Góc đỏ = lỗi</span>"
+                    "<span>Viền xanh = CN bị gọi vào làm N</span><span>Gạch cam dưới ngày = ngày sự kiện</span>")
     ui.html(ui.roster_html(doc, adjusted=dm.adjusted(p.id), errors=violations))
     render_checks(problem, doc.grid, violations, log=dm.edit_log(p.id))
 
@@ -324,8 +402,11 @@ def page_adjust() -> None:
                                          if t > p.start else "") + "Mọi thay đổi: xem trước rồi mới áp dụng.")
     sw = [r for r in dm.swaps(_dept(), status="wait_mgr") if r["period"] == p.id]
     vac = dm.vacancies(p.id)
-    ta, tb, tc, td = st.tabs([f"Đổi ca chờ duyệt ({len(sw)})", f"Nghỉ đã duyệt chưa điền ({len(vac)})",
-                              "Nghỉ đột xuất / đổi trực", "Nghỉ nhiều ngày (máy gợi ý người thay)"])
+    gaps = dm.event_gaps(p, doc)
+    ver = doc.version              # bản lịch đang xem: người khác vừa đổi thì không áp dụng đè
+    ta, tb, tc, td, te, tf = st.tabs([f"Đổi ca chờ duyệt ({len(sw)})", f"Nghỉ đã duyệt chưa điền ({len(vac)})",
+                                      "Nghỉ đột xuất / đổi trực", "Nghỉ nhiều ngày (máy gợi ý người thay)",
+                                      f"Ngày sự kiện ({len(gaps)})", "CN bị gọi vào trực"])
     info = dm.staff_info(doc)
     with ta:
         if not sw:
@@ -350,7 +431,7 @@ def page_adjust() -> None:
                 note = st.text_input("Ghi chú gửi kèm (không bắt buộc)", key=f"swn_{sid}")
                 ch = dm.swap_changes(doc, p, r)
                 _apply_block(p, doc, ch, f"sw{sid}", "Duyệt và áp dụng",
-                             lambda conf: dm.decide_swap(_user(), sid, True, note, conf),
+                             lambda conf: dm.decide_swap(_user(), sid, True, note, conf, base_version=ver),
                              reject=lambda: dm.decide_swap(_user(), sid, False, note))
     with tb:
         if not vac:
@@ -378,9 +459,13 @@ def page_adjust() -> None:
                 c = next(x for x in cands if x.staff == who)
                 _apply_block(p, doc, [c.change], f"v{v['id']}_{who}", "Áp dụng",
                              lambda conf, vid=v["id"], w=who: (lambda names: f"Đã áp dụng. Đã báo cho {', '.join(names)}.")(
-                                 dm.fill_vacancy(_user(), vid, w, conf)))
+                                 dm.fill_vacancy(_user(), vid, w, conf, base_version=ver)))
     with tc:
         _tab_replace(p, doc, info)
+    with te:
+        _tab_event(p, doc, gaps, ver)
+    with tf:
+        _tab_call_in(p, doc, ver)
     with td:
         st.caption("Dùng khi một người nghỉ nhiều ngày liền. Máy ghi mã nghỉ cho cả khoảng ngày, rồi với mỗi ca D/N bị "
                    "trống chọn một người thay phù hợp nhất (ít lỗi, cùng cọc, giờ gần định mức). Các ô khác của lịch "
@@ -406,10 +491,77 @@ def page_adjust() -> None:
                 _apply_block(p, doc, ch, f"mx_{staff}_{d0}_{d1}_{code}", "Áp dụng đề xuất",
                              lambda conf: (lambda names: (st.session_state.pop("mx_prop", None),
                                                           f"Đã áp dụng {len(ch)} ô. Đã báo cho {', '.join(names)}.")[1])(
-                                 dm.apply_after_lock(_user(), p.id, ch, "Nghỉ nhiều ngày (máy gợi ý người thay)", conf)))
+                                 dm.apply_after_lock(_user(), p.id, ch, "Nghỉ nhiều ngày (máy gợi ý người thay)", conf,
+                                                     base_version=ver)))
     with st.expander(f"Xem lịch {p.label} (chỉ xem)"):
-        ui.legend(extra="<span>✎ đổi sau chốt</span>")
+        ui.legend(extra="<span>✎ đổi sau chốt</span><span>Viền xanh = CN bị gọi vào làm N</span>")
         ui.html(ui.roster_html(doc, adjusted=dm.adjusted(p.id), past_before=t))
+
+
+def _tab_event(p: dm.Period, doc: svc.RosterDoc, gaps: list, ver: str) -> None:
+    """Ngày có sự kiện phát sinh (K6): bổ sung người vào tua D/N còn thiếu, máy gợi ý người phù hợp nhất."""
+    st.caption("Ngày sự kiện (ví dụ khách phòng tổng thống) cần nhiều người hơn ngày thường. Thêm hoặc bỏ ngày sự kiện "
+               "ở trang “Điều kiện xếp lịch”. Ở đây bổ sung người cho các ngày từ hôm nay trở đi còn thiếu; người bổ sung "
+               "làm thêm giờ, phần thừa vào sổ nghỉ bù.")
+    if not gaps:
+        upcoming = [e for e in dm.event_days(_dept()) if p.has(e["day_d"]) and e["day_d"] >= dm.today()]
+        st.info("Không có ngày sự kiện nào còn thiếu người trong kỳ này."
+                + (" Các ngày sự kiện đã đủ người: " + ", ".join(ui.date_label(e["day_d"]) for e in upcoming) + "."
+                   if upcoming else ""))
+        return
+    for i, shift, have, need in gaps:
+        with st.container(border=True):
+            st.markdown(f"**{ui.date_label(p.day(i))} · tua {shift}: có {have}/{need} người** (ngày sự kiện)")
+            cands = dm.candidates(doc, i, shift)
+            if not cands:
+                st.error("⛔ Không còn ai rảnh để bổ sung. Dùng tab “Nghỉ đột xuất / đổi trực” để đổi ca của người khác.")
+                continue
+            labels = {c.staff: f"{c.staff} · {'cọc ' + str(c.tier) if c.tier else 'dự phòng'} · "
+                               f"{'⚠️ ' + str(len(c.new_errors)) + ' lỗi mới' if c.new_errors else '✅'} · "
+                               f"{c.hours_after}h sau khi nhận" + (" · " + ", ".join(c.notes) if c.notes else "")
+                      for c in cands}
+            who = st.selectbox("Người bổ sung (máy gợi ý sẵn người phù hợp nhất)", list(labels), format_func=labels.get,
+                               key=f"ev_{p.id}_{i}_{shift}")
+            c = next(x for x in cands if x.staff == who)
+            _apply_block(p, doc, [c.change], f"ev{i}{shift}_{who}", "Bổ sung vào tua",
+                         lambda conf, ch=[c.change]: (lambda names: f"Đã bổ sung. Đã báo cho {', '.join(names)}.")(
+                             dm.apply_after_lock(_user(), p.id, ch, "Bổ sung người ngày sự kiện", conf,
+                                                 base_version=ver)))
+
+
+def _tab_call_in(p: dm.Period, doc: svc.RosterDoc, ver: str) -> None:
+    """CN bị gọi vào trực N (K8): ô CN thành N, tô xanh, tính giờ như ca N, đếm số lần mỗi người bị gọi."""
+    st.caption("Khi đông bệnh nhân, người trực CN (gọi tại nhà) bị gọi vào làm ca N. Ghi nhận ở đây: ô đổi thành N, "
+               "tô xanh, tính giờ như ca N; người đó vẫn là người CN của ngày và không tính vào số người tua N. "
+               "Ghi nhận được cho hôm nay hoặc ngày đã qua của kỳ.")
+    calls = sorted(doc.called_in, key=lambda c: (c[1], c[0]))
+    if calls:
+        st.markdown(f"**Đã ghi nhận trong {p.label}: {len(calls)} lần**")
+        for s, i in calls:
+            a, b = st.columns([4, 1.2], vertical_alignment="center")
+            a.write(f"{ui.date_label(p.day(i))} · {s} trực CN, bị gọi vào làm N")
+            if b.button("Bỏ ghi nhận", key=f"uncall_{s}_{i}", width="stretch"):
+                if ui.guard(dm.undo_call_in, _user(), p.id, s, i, ok=f"Đã bỏ ghi nhận {s} ngày {p.day(i):%d/%m}."):
+                    st.rerun()
+        counts: dict[str, int] = {}
+        for s, _ in calls:
+            counts[s] = counts.get(s, 0) + 1
+        st.caption("Số lần bị gọi trong kỳ: " + ", ".join(f"{s} {n}" for s, n in sorted(counts.items())) + ".")
+    opts = dm.call_in_options(p, doc)
+    if not opts:
+        st.info("Chưa có ngày nào (từ đầu kỳ đến hôm nay) có người đang trực CN để ghi nhận.")
+        return
+    labels = {f"{i}|{s}": f"{ui.date_label(p.day(i))} · {s} trực CN" for i, s in reversed(opts)}
+    pick = st.selectbox("Ngày và người trực CN bị gọi vào", list(labels), format_func=labels.get, key=f"call_{p.id}")
+    i, s = int(pick.split("|")[0]), pick.split("|")[1]
+    reason = st.text_input("Lý do (không bắt buộc, ghi vào nhật ký)", placeholder="vd. Đông sản phụ chuyển dạ",
+                           key=f"call_reason_{p.id}")
+    ne = dm.call_in_preview(doc, s, i)
+    ok = ui.confirm_box(ne, f"call_ok_{pick}")
+    if st.button("Ghi nhận gọi vào trực N", type="primary", disabled=not ok):
+        if ui.guard(dm.record_call_in, _user(), p.id, s, i, reason, confirm=bool(ne), base_version=ver,
+                    ok=f"Đã ghi nhận {s} trực CN bị gọi vào làm N ngày {p.day(i):%d/%m}. Đã báo cho {s}."):
+            st.rerun()
 
 
 def _staff_label(info: dict, code: str) -> str:
@@ -523,7 +675,7 @@ def _tab_replace(p: dm.Period, doc: svc.RosterDoc, info: dict) -> None:
         reason = "Sửa ô sau chốt"
     _apply_block(p, doc, changes, f"rp_{mode}_" + "_".join(f"{c_[0]}{c_[1]}{c_[3]}" for c_ in changes), "Áp dụng",
                  lambda conf: (lambda names: f"Đã áp dụng {len(changes)} ô. Đã báo cho {', '.join(names)}.")(
-                     dm.apply_after_lock(_user(), p.id, changes, reason, conf)))
+                     dm.apply_after_lock(_user(), p.id, changes, reason, conf, base_version=doc.version)))
 
 
 # ============================== Điều kiện xếp lịch (khoa tự chỉnh) ==============================
@@ -570,6 +722,63 @@ def page_rules() -> None:
                                    for r in changed]), hide_index=True, width="stretch")
         if st.button("↩ Khôi phục toàn bộ về bộ gốc"):
             if ui.guard(dm.reset_rule_params, _user(), d, ok="Đã khôi phục điều kiện theo bộ quy tắc gốc."):
+                st.rerun()
+    _rules_holidays(d)
+    _rules_events(d)
+
+
+def _rules_holidays(d: str) -> None:
+    st.subheader("Ngày lễ của khoa")
+    st.caption("Ngày lễ không tính vào định mức giờ và cần tối thiểu 1 điều dưỡng nội trú làm AD như Chủ nhật. Máy còn "
+               "đọc ngày lễ từ cột tô tím hồng trong file Excel. Kỳ tạo sau khi thêm được tô cột ngày lễ; file Excel tải về "
+               "của mọi kỳ đều tô cột này. Cách tính giờ ngày lễ (công, dư giờ) chờ khoa trả lời.")
+    hol = dm.dept_holidays(d)
+    for h in hol:
+        a, b = st.columns([4, 1], vertical_alignment="center")
+        a.write(f"{ui.date_label(h['day_d'])}/{h['day_d'].year}" + (f" · {h['name']}" if h["name"] else ""))
+        if b.button("Bỏ", key=f"hol_rm_{h['day']}", width="stretch"):
+            if ui.guard(dm.remove_holiday, _user(), d, h["day_d"], ok=f"Đã bỏ ngày lễ {h['day_d']:%d/%m/%Y}."):
+                st.rerun()
+    if not hol:
+        st.caption("Khoa chưa nhập ngày lễ nào.")
+    with st.form("hol_form", clear_on_submit=True, border=True):
+        a, b = st.columns([1, 2])
+        day = a.date_input("Ngày lễ", dm.today() + timedelta(days=30), format="DD/MM/YYYY")
+        name = b.text_input("Tên (không bắt buộc)", placeholder="vd. Tết Dương lịch")
+        if st.form_submit_button("Thêm ngày lễ"):
+            if ui.guard(dm.add_holiday, _user(), d, day, name, ok=f"Đã thêm ngày lễ {day:%d/%m/%Y}. Kỳ Nháp chứa ngày "
+                                                                  "này cần bấm Xếp lịch lại."):
+                st.rerun()
+
+
+def _rules_events(d: str) -> None:
+    st.subheader("Ngày sự kiện (cần thêm người)")
+    cov = dm.dept_rules(d)["coverage"]
+    bd, bn = int(cov["D_per_day"]), int(cov["N_per_day"])
+    st.caption(f"Ngày có sự kiện phát sinh (ví dụ khách phòng tổng thống) cần nhiều người hơn ngày thường ({bd}D + {bn}N). "
+               "Kỳ Nháp: bấm Xếp lịch lại. Kỳ đã chốt: bổ sung người ở “Điều chỉnh sau chốt” → “Ngày sự kiện”. "
+               f"Số người ngày sự kiện do khoa đặt {ui.assume()} (khoa nói tối thiểu 4D + 4N, chưa rõ so với ngày thường).",
+               unsafe_allow_html=True)
+    evs = [e for e in dm.event_days(d) if e["day_d"] >= dm.today() - timedelta(days=31)]
+    for e in evs:
+        a, b = st.columns([4, 1], vertical_alignment="center")
+        past = " · đã qua" if e["day_d"] < dm.today() else ""
+        a.write(f"{ui.date_label(e['day_d'])}/{e['day_d'].year} · cần {e['d_need']}D + {e['n_need']}N"
+                + (f" · {e['note']}" if e["note"] else "") + past)
+        if b.button("Bỏ", key=f"ev_rm_{e['day']}", width="stretch"):
+            if ui.guard(dm.remove_event_day, _user(), d, e["day_d"], ok=f"Đã bỏ ngày sự kiện {e['day_d']:%d/%m/%Y}."):
+                st.rerun()
+    if not evs:
+        st.caption("Chưa có ngày sự kiện nào.")
+    with st.form("ev_form", clear_on_submit=True, border=True):
+        a, b, c = st.columns(3)
+        day = a.date_input("Ngày", dm.today(), min_value=dm.today(), format="DD/MM/YYYY")
+        dn = b.number_input("Số người tua D", min_value=bd, max_value=bd + 10, value=bd + 1, step=1)
+        nn = c.number_input("Số người tua N", min_value=bn, max_value=bn + 10, value=bn + 1, step=1)
+        note = st.text_input("Ghi chú (không bắt buộc)", placeholder="vd. Khách phòng tổng thống")
+        if st.form_submit_button("Lưu ngày sự kiện"):
+            if ui.guard(dm.set_event_day, _user(), d, day, dn, nn, note,
+                        ok=f"Đã lưu ngày sự kiện {day:%d/%m/%Y}: {dn}D + {nn}N."):
                 st.rerun()
 
 
@@ -622,24 +831,93 @@ def page_leaves() -> None:
 # ============================== 5. Giờ thừa ==============================
 
 def page_overtime() -> None:
-    st.title("Giờ thừa")
-    ui.html(f"<div>{ui.assume()} <span class='sc-sub'>Số dư cuối kỳ theo người. Dương: làm thừa giờ, được nghỉ bù (NB). "
+    st.title("Giờ thừa, nghỉ bù")
+    ui.html(f"<div>{ui.assume()} <span class='sc-sub'>Sổ ghi nợ giờ theo người. Dương: làm thừa giờ, được nghỉ bù (NB). "
             "Âm: còn nợ giờ.</span></div>")
-    st.info("**Cách tính:** giờ thừa tháng = giờ làm − định mức · số dư cuối kỳ = số dư đầu kỳ + giờ thừa tháng. "
-            "Định mức = số ngày làm việc của kỳ × 8 giờ. Chỉ tính các kỳ đã chốt, bắt đầu từ 0. "
-            "Khoa chưa xác nhận định mức và cách cộng dồn.")
-    ps, ot = dm.overtime(_dept())
-    if not ps:
-        st.info("Chưa có kỳ nào được chốt.")
+    deadline = dm.param(_dept(), "ot_ledger.deadline_month")
+    st.info("**Cách tính:** thừa / thiếu của kỳ = giờ tính − giờ nghỉ bù (NB) − định mức. Định mức = số ngày làm việc "
+            "của kỳ (trừ Chủ nhật, ngày lễ) × 8 giờ. Ngày NB tính giờ như ngày đi làm khi kiểm tra khoảng giờ của kỳ, "
+            "nhưng trừ vào số dư. Số dư cuối kỳ = số dư đầu kỳ + thừa / thiếu + điều chỉnh tay. "
+            f"Giờ thừa năm X còn lại sau kỳ tháng {deadline} năm X+1 được báo quá hạn (vào trước, ra trước). "
+            "Khoa chưa xác nhận cách tính.")
+    incl = st.toggle("Tính cả kỳ Nháp (dự kiến)", key="ot_drafts")
+    ps, ot = dm.overtime(_dept(), include_drafts=incl)
+    if ps:
+        cols = [p.label + (" (dự kiến)" if not p.locked else "") for p in ps]
+        data = {}
+        for s, rows in ot.items():
+            by = {r.period.id: r.end for r in rows}
+            data[s] = [by.get(p.id) for p in ps]
+        df = pd.DataFrame(data, index=cols).T
+        df.index.name = "Mã NV"
+        df.insert(0, "Số dư đầu", [ot[s][0].start for s in df.index])
+        late = {s: rows[-1] for s, rows in ot.items() if rows[-1].overdue}
+        df["Quá hạn nghỉ bù"] = [f"{late[s].overdue}h ({late[s].overdue_year})" if s in late else "" for s in df.index]
+        a, b = st.columns([1.3, 1])
+        num_cols = [c for c in df.columns if c != "Quá hạn nghỉ bù"]
+        a.dataframe(df.style.format("{:+.0f}h", subset=num_cols, na_rep="–"), width="stretch")
+        if late:
+            a.warning("⚠️ Có giờ thừa quá hạn nghỉ bù: " + ", ".join(f"{s} {r.overdue}h năm {r.overdue_year}"
+                                                                   for s, r in late.items())
+                      + ". Xếp nghỉ bù (NB), hoặc ghi điều chỉnh tay theo quyết định của khoa.")
+        pick = b.multiselect("Người trên biểu đồ", list(df.index), default=list(df.index)[:3], max_selections=5)
+        if pick:
+            b.line_chart(df.loc[pick, cols].T, y_label="Số dư (giờ)", x_label="Kỳ")
+        with st.expander("Chi tiết từng kỳ của một người"):
+            who = st.selectbox("Mã NV", list(df.index), key="ot_who")
+            st.dataframe(pd.DataFrame([{"Kỳ": r.period.label + (" (dự kiến)" if r.projected else ""),
+                                        "Số dư đầu kỳ": r.start, "Giờ tính": r.hours, "Nghỉ bù (NB)": r.nb,
+                                        "Định mức": r.quota, "Thừa / thiếu": r.delta, "Điều chỉnh tay": r.adjust,
+                                        "Số dư cuối kỳ": r.end} for r in ot[who]]), hide_index=True, width="stretch")
+    else:
+        st.info("Chưa có kỳ nào được chốt. Nhập số dư đầu ở dưới nếu khoa đã có sổ ghi nợ từ trước.")
+    _ot_forms()
+
+
+def _ot_forms() -> None:
+    d = _dept()
+    all_ps = dm.periods(d)
+    if not all_ps:
         return
-    cols = [p.label for p in ps]
-    df = pd.DataFrame({s: [v[2] for v in vals] for s, vals in ot.items()}, index=cols).T
-    df.index.name = "Mã NV"
-    a, b = st.columns([1.1, 1])
-    a.dataframe(df.style.format("{:+d}h"), width="stretch")
-    pick = b.multiselect("Người trên biểu đồ", list(ot), default=list(ot)[:3], max_selections=5)
-    if pick:
-        b.line_chart(df.loc[pick].T, y_label="Số dư (giờ)", x_label="Kỳ")
+    staff = [s.code for s in dm.staff_info(dm.load_doc(all_ps[0].id)).values() if s.kind == INPATIENT]
+    a, b = st.columns(2)
+    with a.form("ot_open", border=True):
+        st.subheader("Số dư đầu")
+        st.caption("Số dư giờ thừa trước kỳ đã chốt đầu tiên (lấy từ sổ ghi nợ của khoa). Âm nếu còn nợ giờ. 0 = xóa.")
+        who = st.selectbox("Mã NV", staff, key="ot_open_who")
+        cur = {r["staff"]: r for r in dm.openings(d)}
+        h = st.number_input("Số giờ", min_value=-400, max_value=400, step=1,
+                            value=int(cur[who]["hours"]) if who in cur else 0, key=f"ot_open_h_{who}")
+        note = st.text_input("Ghi chú", placeholder="vd. Theo sổ ghi nợ tháng 11/2026", key="ot_open_note")
+        if st.form_submit_button("Lưu số dư đầu"):
+            if ui.guard(dm.set_opening, _user(), d, who, h, note, ok=f"Đã lưu số dư đầu của {who}: {h:+d}h."):
+                st.rerun()
+    locked = [p for p in all_ps if p.locked]
+    with b.form("ot_adj", border=True):
+        st.subheader("Điều chỉnh tay")
+        st.caption("Cộng hoặc trừ số dư ở cuối một kỳ đã chốt, ví dụ quy ra tiền hoặc xóa giờ quá hạn theo quyết định "
+                   "của khoa. Bắt buộc ghi lý do.")
+        if not locked:
+            st.caption("Chưa có kỳ đã chốt.")
+            st.form_submit_button("Thêm điều chỉnh", disabled=True)
+        else:
+            who = st.selectbox("Mã NV", staff, key="ot_adj_who")
+            pid = st.selectbox("Kỳ", [p.id for p in locked], format_func=lambda i: dm.period(i).label, key="ot_adj_p")
+            h = st.number_input("Số giờ (âm để trừ)", min_value=-400, max_value=400, step=1, value=0, key="ot_adj_h")
+            reason = st.text_input("Lý do", placeholder="vd. Quy ra tiền 16h theo quyết định ngày …", key="ot_adj_r")
+            if st.form_submit_button("Thêm điều chỉnh"):
+                if ui.guard(dm.add_adjustment, _user(), pid, who, h, reason, ok=f"Đã ghi điều chỉnh {h:+d}h cho {who}."):
+                    st.rerun()
+    adj = dm.adjustments(d)
+    if adj:
+        with st.expander(f"Các điều chỉnh tay ({len(adj)})"):
+            for r in adj:
+                p = dm.period(r["period"])
+                x, y = st.columns([5, 1], vertical_alignment="center")
+                x.write(f"{r['staff']} · {p.label if p else '–'} · {r['hours']:+d}h · {r['reason']} · {r['by']}, {r['at']}")
+                if y.button("Xóa", key=f"adj_rm_{r['id']}", width="stretch"):
+                    if ui.guard(dm.remove_adjustment, _user(), r["id"], ok="Đã xóa điều chỉnh."):
+                        st.rerun()
 
 
 # ============================== 6. Nhập / xuất Excel ==============================
@@ -657,11 +935,17 @@ def page_excel() -> None:
             p = dm.period(pid)
             doc = dm.load_doc(pid)
             _, vs = svc.check(doc)
-            st.download_button("⬇️ Tải file Excel", type="primary", on_click="ignore",
-                               data=partial(svc.export_doc, doc, vs, p.solve_sec or 0.0),
-                               file_name=("" if p.locked else "NHAP_") + svc.download_name(doc))
-            st.caption("File đúng mẫu của khoa, thêm sheet Kiem_tra (lỗi, cảnh báo) và Thong_ke (giờ, số ca). "
-                       "Kỳ Nháp có chữ NHAP ở tên file.")
+            a, b = st.columns(2)
+            a.download_button("⬇️ Tải file Excel", type="primary", on_click="ignore", width="stretch",
+                              data=partial(dm.export_period, pid, doc, vs, p.solve_sec or 0.0),
+                              file_name=("" if p.locked else "NHAP_") + svc.download_name(doc))
+            b.download_button("⬇️ Tải bảng dài (.csv)", on_click="ignore", width="stretch",
+                              data=partial(dm.export_period_csv, pid, doc), mime="text/csv",
+                              file_name=("" if p.locked else "NHAP_") + svc.download_name(doc).replace(".xlsx", ".csv"))
+            st.caption("Excel: đúng mẫu của khoa, thêm sheet Kiem_tra (lỗi, cảnh báo), Thong_ke (giờ, số ca, số lần CN bị "
+                       "gọi) và Ghi_no (sổ giờ thừa, nghỉ bù). Kỳ Nháp có chữ NHAP ở tên file.")
+            st.caption("CSV: mỗi dòng một người một ngày (mã ca, giờ, nghỉ, ngày lễ, ghi chú), để KHTH đọc bằng Excel hoặc "
+                       "phần mềm khác. **Chưa phải định dạng nhập SAP**: KHTH chưa gửi định dạng.")
     with st.container(border=True):
         st.subheader("Tải file lên để tạo kỳ mới")
         up = st.file_uploader("File .xlsx đúng mẫu của khoa (tối đa 5 MB, chỉ dữ liệu giả lập)", type=["xlsx"], key="ex_up")
@@ -674,3 +958,102 @@ def page_excel() -> None:
                 st.switch_page(ui.PAGES["xep"])
         st.download_button("Tải file mẫu giả lập", data=partial(svc.sample_bytes, "binh_thuong"),
                            file_name="vao_binh_thuong.xlsx", on_click="ignore")
+
+
+# ============================== 7. Nhân sự ==============================
+
+def page_staff() -> None:
+    st.title("Danh sách nhân sự")
+    if _no_periods():
+        return
+    ps = dm.periods(_dept())
+    drafts = sorted((p for p in ps if not p.locked), key=lambda p: p.start, reverse=True)
+    st.caption("Danh sách nhân sự của từng kỳ lấy từ file Excel hoặc từ kỳ trước. Sửa ở kỳ Nháp; kỳ tạo sau nối tiếp "
+               "danh sách của kỳ gần nhất. Thứ tự dòng quyết định tua và cọc: Lead mở đầu một tua, người nội trú sau "
+               "Lead thuộc tua đó, lần lượt cọc 2, 3, 4.")
+    if not drafts:
+        p = ps[0]
+        st.info(f"Không có kỳ Nháp nên chỉ xem được danh sách của {p.label}. Tạo kỳ mới ở trang “Các kỳ lịch” "
+                "(nối tiếp danh sách này) rồi sửa ở kỳ đó.")
+        _staff_table(p)
+        return
+    ids = [p.id for p in drafts]
+    pid = st.selectbox("Kỳ Nháp", ids, key="ns_pid", format_func=lambda i: f"{dm.period(i).label} · {dm.period(i).range}")
+    p = dm.period(pid)
+    rows = _staff_table(p)
+    ver = dm.load_doc(pid).version
+    codes = [r["code"] for r in rows]
+    t1, t2 = st.tabs(["Sửa một người", "Thêm người"])
+    with t1:
+        pick = st.selectbox("Người", codes, key=f"ns_pick_{pid}",
+                            format_func=lambda c: next(f"{r['code']} · {r['kind_label']}"
+                                                       + (f" · tua {r['tua']} cọc {r['coc']}" if r["coc"] else "")
+                                                       for r in rows if r["code"] == c))
+        r = next(x for x in rows if x["code"] == pick)
+        c = st.columns(4, vertical_alignment="bottom")
+        if c[0].button("↑ Lên một dòng", width="stretch", key=f"ns_up_{pick}"):
+            if ui.guard(dm.move_staff, _user(), pid, pick, -1, base_version=ver, ok=f"Đã chuyển {pick} lên."):
+                st.rerun()
+        if c[1].button("↓ Xuống một dòng", width="stretch", key=f"ns_dn_{pick}"):
+            if ui.guard(dm.move_staff, _user(), pid, pick, 1, base_version=ver, ok=f"Đã chuyển {pick} xuống."):
+                st.rerun()
+        title = c[2].text_input("Chức danh", value=r["title"], key=f"ns_title_{pick}")
+        if c[3].button("Lưu chức danh", width="stretch", key=f"ns_tsave_{pick}", disabled=title.strip() == r["title"]):
+            if ui.guard(dm.set_staff_title, _user(), pid, pick, title, base_version=ver,
+                        ok=f"Đã đổi chức danh của {pick}."):
+                st.rerun()
+        y = st.columns([1, 1, 2], vertical_alignment="bottom")
+        year = y[0].number_input("Năm vào làm (để cộng phép thâm niên)", min_value=1960, max_value=dm.today().year,
+                                 value=int(r["start_year"]) if r["start_year"] else dm.today().year, step=1,
+                                 key=f"ns_year_{pick}")
+        if y[1].button("Lưu năm vào làm", width="stretch", key=f"ns_ysave_{pick}"):
+            if ui.guard(dm.set_start_year, _user(), _dept(), pick, year, ok=f"Đã lưu năm vào làm của {pick}: {year}."):
+                st.rerun()
+        if r["start_year"]:
+            if y[2].button("Xóa năm vào làm", key=f"ns_yclear_{pick}"):
+                if ui.guard(dm.set_start_year, _user(), _dept(), pick, None, ok=f"Đã xóa năm vào làm của {pick}."):
+                    st.rerun()
+        with st.container(border=True):
+            st.markdown(f"**Bỏ {pick} khỏi danh sách của {p.label}**")
+            warns = dm.remove_warnings(pid, pick)
+            for w in warns:
+                st.write("⚠️", w)
+            ok = st.checkbox(f"Tôi muốn bỏ {pick} khỏi danh sách của kỳ này.", key=f"ns_rm_ok_{pick}")
+            if st.button(f"Bỏ {pick}", disabled=not ok, key=f"ns_rm_{pick}"):
+                if ui.guard(dm.remove_staff, _user(), pid, pick, base_version=ver,
+                            ok=f"Đã bỏ {pick} khỏi danh sách {p.label}. Bấm Xếp lịch lại nếu cần."):
+                    st.rerun()
+    with t2:
+        kinds = list(dm.STAFF_KINDS)
+        kind = st.selectbox("Loại", kinds, format_func=dm.STAFF_KINDS.get, key=f"ns_kind_{pid}")
+        sug = dm.suggest_code(pid, kind)
+        if not sug:
+            st.warning("Bộ quy tắc của khoa không còn mã nào cho loại này (ví dụ dự phòng chỉ có OUT4, OUT5). "
+                       "Nhờ nhóm sửa bộ quy tắc nếu khoa cần thêm.")
+        with st.form(f"ns_add_{pid}", clear_on_submit=False, border=True):
+            a, b = st.columns(2)
+            code = a.text_input("Mã NV", value=sug, help="Mã giả lập, không dùng tên thật. Mã quyết định loại nhân sự "
+                                                        "theo bộ quy tắc của khoa (ví dụ NV13 là nội trú).")
+            title = b.text_input("Chức danh", placeholder="vd. Hs")
+            default = next((i for i in range(len(codes) - 1, -1, -1)
+                            if rows[i]["kind"] in (("lead", "member") if kind in ("lead", "member") else (kind,))),
+                           len(codes) - 1)
+            after = st.selectbox("Thêm vào sau dòng", ["(đầu danh sách)"] + codes, index=default + 1,
+                                 help="Thành viên nội trú thêm sau Lead hoặc sau thành viên của tua muốn vào.")
+            if st.form_submit_button("Thêm người", type="primary"):
+                if ui.guard(dm.add_staff, _user(), pid, kind, code, title,
+                            None if after == "(đầu danh sách)" else after, base_version=ver,
+                            ok=f"Đã thêm {code.strip()} vào {p.label}. Bấm Xếp lịch lại để máy xếp ca cho người mới."):
+                    st.rerun()
+        st.caption("Sau khi thêm, gán tài khoản cho mã mới ở trang quản trị “Gán vai trò” (nếu người đó cần xem lịch).")
+
+
+def _staff_table(p: dm.Period) -> list[dict]:
+    rows = dm.staff_rows(p.id)
+    st.dataframe(pd.DataFrame([{
+        "Khối": r["block"], "Mã NV": r["code"], "Chức danh": r["title"], "Loại": r["kind_label"]
+        + (" · thay Lead được" if r["lead_sub"] else ""),
+        "Tua": str(r["tua"] or ""), "Cọc": str(r["coc"] or ""), "Tài khoản": r["account"],
+        "Năm vào làm": str(r["start_year"] or "")} for r in rows]), hide_index=True, width="stretch",
+        height=min(38 + 35 * len(rows), 560))
+    return rows

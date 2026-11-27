@@ -19,6 +19,7 @@ class StaffStats:
     sundays_worked: int
     hours: int
     quota: int
+    cn_called: int = 0          # số lần đang trực CN bị gọi vào làm N (ô N tô xanh)
 
 
 def staff_stats(problem: Problem, grid: dict[tuple[str, int], str]) -> list[StaffStats]:
@@ -36,6 +37,7 @@ def staff_stats(problem: Problem, grid: dict[tuple[str, int], str]) -> list[Staf
             sundays_worked=sum(1 for d, c in enumerate(cells) if problem.is_sunday(d) and c in ("D", "N", "AD")),
             hours=sum(rs.hours_of(c) for c in cells),
             quota=quota,
+            cn_called=sum(1 for d in range(problem.n_days) if (s.code, d) in problem.called_in),
         ))
     return rows
 

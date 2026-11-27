@@ -1,0 +1,19 @@
+{
+  "pages": 53,
+  "a4_sections_with_expected_margins": 3,
+  "tables": 36,
+  "figures": 10,
+  "embedded_svg_originals": 10,
+  "active_image_crops": 0,
+  "blank_pages": [],
+  "field_errors": [],
+  "text_outside_page": [],
+  "unexpected_text_fonts": [],
+  "figure_pagination_issues": [],
+  "missing_requirement_or_acceptance_ids": [],
+  "source_sha256": {
+    "01-Đặc tả yêu cầu (SRS).md": "ef16b7d0b882ea17d5b88f59ce0db2f38dc3295896e4ed2fb321f0ffabf9df42",
+    "02-Thiết kế phần mềm (SDD).md": "9fd9b7eadf4860e11a4ef136bb0a299c4c312e1c0bf6be4b5deaacdedd75d1bd"
+  },
+  "docx_sha256": "58f590815565233728b296d5c7f487b9265137aae915d5809205eefa631ff300"
+}

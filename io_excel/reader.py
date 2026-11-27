@@ -6,6 +6,7 @@ Mỗi nhân sự một dòng: cột B = tên khối (ô gộp), cột C = mã nh
 Bảng nhân sự kết thúc ở dòng tổng hợp (ô A = "AD", "D", "N" hoặc "total").
 Sheet "Thang_truoc" (nếu có) ghi các ngày cuối của lịch tháng trước.
 Ngày lễ: cột ngày được tô tím hồng (ô thứ/ngày ở đầu cột, hoặc phần lớn các ô trong cột).
+CN bị gọi vào trực: ô ghi N và tô xanh dương (người trực CN bị gọi vào làm ca N, như khoa đánh dấu).
 """
 from __future__ import annotations
 
@@ -34,6 +35,8 @@ DERIVED_FILLS = {c[-6:] for c in CF_COLORS.values()} | {C_SUB_LEAD[-6:], "E7E6E6
 # để file tô bằng màu tím hồng khác vẫn đọc được. Màu tím của ô P (B4A7E5) nằm ngoài khoảng này.
 HOLIDAY_HUE = (265.0, 345.0)
 HOLIDAY_SHARE = 0.6        # tỉ lệ ô nhân sự trong cột phải tô tím hồng khi ô đầu cột không tô
+# CN bị gọi vào làm N: khoa tô ô "BLUE". Nhận theo sắc xanh dương, không theo một mã màu cố định.
+CALL_IN_HUE = (185.0, 250.0)
 _THEME_ORDER = ["lt1", "dk1", "lt2", "dk2", "accent1", "accent2", "accent3", "accent4", "accent5", "accent6",
                 "hlink", "folHlink"]
 
@@ -130,8 +133,10 @@ def read_roster(path: str | Path) -> RawRoster:
     theme = _theme_colors(wb_v)
     staff_rows = [r.row for r in rows]
     holidays = [days[i] for i, col in enumerate(cols) if _holiday_color(ws_v, col, date_row, staff_rows, theme)]
+    called_in = [(r.code, d) for r in rows for d, col in enumerate(cols)
+                 if r.cells[d] == "N" and is_call_in_color(fill_color(ws_v.cell(r.row, col), theme))]
     return RawRoster(days=days, day_columns=cols, rows=rows, date_row=date_row,
-                     history=history, history_days=history_days, holidays=holidays)
+                     history=history, history_days=history_days, holidays=holidays, called_in=called_in)
 
 
 def _theme_colors(wb) -> list[str]:
@@ -179,6 +184,15 @@ def is_holiday_color(rgb: str | None) -> bool:
     r, g, b = (int(rgb[i:i + 2], 16) / 255 for i in (0, 2, 4))
     h, s, v = colorsys.rgb_to_hsv(r, g, b)
     return s >= 0.1 and v >= 0.45 and HOLIDAY_HUE[0] <= h * 360 <= HOLIDAY_HUE[1]
+
+
+def is_call_in_color(rgb: str | None) -> bool:
+    """Màu xanh dương (không quá nhạt): màu khoa tô ô CN bị gọi vào làm ca N."""
+    if not rgb:
+        return False
+    r, g, b = (int(rgb[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    h, s, v = colorsys.rgb_to_hsv(r, g, b)
+    return s >= 0.25 and v >= 0.45 and CALL_IN_HUE[0] <= h * 360 <= CALL_IN_HUE[1]
 
 
 def _holiday_color(ws, col: int, date_row: int, staff_rows: list[int], theme: list[str]) -> str | None:

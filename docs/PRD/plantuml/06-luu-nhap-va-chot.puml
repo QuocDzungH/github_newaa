@@ -1,0 +1,34 @@
+@startuml
+skinparam defaultFontName Arial
+skinparam defaultFontSize 15
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 180
+skinparam padding 4
+hide footbox
+' Lưu nháp và chốt một kỳ lịch
+actor "Người xếp lịch" as User
+participant "Trang xếp / sửa" as Page
+participant "app.domain" as Domain
+database "SQLite" as DB
+User -> Page : Chỉnh ô hoặc nhận kết quả xếp
+Page -> Page : Kiểm tra lịch đang hiển thị
+User -> Page : Lưu nháp nếu có ô thay đổi
+Page -> Domain : save_draft(base_version)
+Domain -> DB : Kiểm tra quyền, trạng thái và phiên bản\nCập nhật lưới, phiên bản và nhật ký
+Domain --> Page : Số ô thay đổi
+note over Page, Domain: Nếu lệch phiên bản, tải lại bản lưu và giữ phần sửa nháp.
+User -> Page : Chốt kỳ
+alt Còn ô chưa lưu
+  Page --> User : Yêu cầu lưu nháp trước
+else Lưới đang hiển thị đã lưu
+  Page -> Domain : Lấy lỗi của lịch hiện lưu
+  Page --> User : Hộp thoại xác nhận chốt\nXác nhận riêng nếu còn lỗi
+  opt Người xếp lịch đồng ý
+    Page -> Domain : lock(base_version)
+    Domain -> DB : Kiểm tra quyền, trạng thái,\nphiên bản và lỗi\nGhi locked, người và thời điểm chốt
+    Domain --> Page : Kỳ đã chốt nếu hợp lệ
+  end
+end
+@enduml

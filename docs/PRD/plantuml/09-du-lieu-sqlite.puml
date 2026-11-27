@@ -1,0 +1,60 @@
+@startuml
+skinparam defaultFontName Arial
+skinparam defaultFontSize 15
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 180
+skinparam padding 4
+hide footbox
+' Quan hệ logic giữa các bảng SQLite chính
+left to right direction
+hide circle
+hide methods
+hide stereotypes
+skinparam classAttributeIconSize 0
+entity "account" as Account {
+  username
+}
+entity "session" as Session {
+  username
+  token_hash
+}
+entity "assignment" as Assignment {
+  username + dept
+  role, staff
+}
+entity "dept" as Dept {
+  id
+  ruleset
+}
+entity "dept_group\ndept_rule" as Rules {
+  dept trong từng bảng
+}
+entity "period" as Period {
+  id, dept
+  source (Excel BLOB)
+  grid, version, status
+}
+entity "leave_req\npref\nnotice" as StaffReq {
+  dept + staff trong từng bảng
+}
+entity "swap_req\nvacancy\nedit_log" as PeriodReq {
+  period trong từng bảng
+}
+entity "staff_profile\not_opening\not_adjust" as Hours {
+  dept + staff trong từng bảng
+}
+entity "dept_holiday\nevent_day" as Calendar {
+  dept + day trong từng bảng
+}
+Account ||--o{ Assignment : username
+Account ||--o{ Session : username
+Dept ||--o{ Assignment : dept
+Dept ||--o| Rules : dept
+Dept ||--o{ Period : dept
+Dept ||--o{ StaffReq : dept
+Dept ||--o{ Hours : dept
+Dept ||--o{ Calendar : dept
+Period ||--o{ PeriodReq : period
+@enduml

@@ -1,0 +1,36 @@
+@startuml
+skinparam defaultFontName Arial
+skinparam defaultFontSize 15
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 180
+skinparam padding 4
+hide footbox
+' Kiến trúc ứng dụng SC-04
+top to bottom direction
+skinparam componentStyle rectangle
+actor "Người dùng web" as WebUser
+actor "Người dùng CLI" as CliUser
+component "Streamlit · Lưới lịch · Cookie phiên\napp/streamlit_app.py · pages_* · grid" as Web
+component "Lệnh xếp / kiểm tra\ncli/xep_lich.py" as CLI
+component "Nghiệp vụ web\napp/domain.py" as Domain
+component "Lịch đang làm việc\napp/service.py" as Roster
+component "Đọc / ghi Excel\nio_excel" as ExcelIO
+component "Bộ giải và bộ kiểm tra độc lập\nroster_core" as Core
+database "SQLite\napp/store.py" as DB
+artifact "Bộ quy tắc JSON" as Rules
+artifact "Tệp Excel" as File
+WebUser --> Web
+CliUser --> CLI
+Web --> Domain
+Web --> Roster
+Domain --> Roster
+Domain --> DB
+Roster --> ExcelIO
+Roster --> Core
+CLI --> ExcelIO
+CLI --> Core
+Core ..> Rules : Dữ liệu quy tắc
+ExcelIO -- File
+@enduml

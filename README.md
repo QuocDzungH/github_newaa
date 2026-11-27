@@ -91,7 +91,8 @@ done
 
 ## Chạy demo
 
-- **Màn hình web:** chạy `./app/run.sh` (Windows: `app\run.bat`), rồi mở `http://127.0.0.1:8501`. Màn hình chỉ mở trên máy này và không gửi thống kê sử dụng. Ở thanh bên, chọn một kịch bản giả lập, bấm **Xếp lịch giúp tôi**, rồi **Tải file Excel**.
+- **Màn hình web:** chạy `./app/run.sh` (Windows: `app\run.bat`), rồi mở `http://127.0.0.1:8501`. Màn hình chỉ mở trên máy này và không gửi thống kê sử dụng. Đăng nhập bằng tài khoản giả lập (mật khẩu `demo`, có nút đăng nhập nhanh), chọn khoa, mở kỳ Nháp, bấm **Xếp lịch giúp tôi**, rồi **Tải file Excel**. Lần mở đầu tiên app tạo dữ liệu giả lập, mất khoảng 20–30 giây.
+- **Dùng thử với khoa** (dữ liệu giả lập, trên máy này): tải lại trang (F5) không bị đăng xuất; đặt biến môi trường `SC04_HIDE_DEMO_LOGIN=1` trước khi chạy để ẩn nút đăng nhập nhanh; người dùng đổi mật khẩu ở **Tài khoản của tôi**; quản trị tải file sao lưu ở **Sao lưu dữ liệu** trước và sau buổi thử.
 - **Dòng lệnh:**
 
 ```bash
@@ -110,13 +111,26 @@ Ba kịch bản cho kết quả sau:
 
 Từng bước chi tiết và cách xử lý lỗi: [docs/06_huong_dan_chay_demo.md](docs/06_huong_dan_chay_demo.md).
 
+### Chức năng của màn hình web
+
+| Vai trò | Chức năng |
+| :-- | :-- |
+| Người xếp lịch (Trưởng khoa, Điều dưỡng trưởng) | Kỳ lịch Nháp / Đã chốt; xếp và sửa lịch như Excel; điều chỉnh sau chốt (đổi ca, nghỉ đột xuất, ca trống, bổ sung người ngày sự kiện, ghi nhận CN bị gọi vào trực N); duyệt nghỉ (kèm phép năm còn lại); sổ giờ thừa và nghỉ bù (số dư đầu, điều chỉnh tay, báo quá hạn); danh sách nhân sự (thêm, bỏ, đổi thứ tự trong tua, năm vào làm); điều kiện xếp lịch của khoa (số người, giờ, giờ tối thiểu bắt buộc, phép năm, ngày lễ, ngày sự kiện); xuất Excel đúng mẫu (thêm sheet Kiem_tra, Thong_ke, Ghi_no) và CSV dạng bảng dài |
+| Nhân viên | Lịch của tôi (.ics cho điện thoại); xin nghỉ, đổi ca, nguyện vọng ca; lịch cả khoa; giờ thừa, phép năm, số lần CN bị gọi |
+| Quản trị | Các khoa và bộ quy tắc; tài khoản; gán vai trò; sao lưu, khôi phục, đặt lại dữ liệu demo |
+| Mọi người | Đổi mật khẩu; đăng xuất khỏi các nơi khác |
+
+Hai người cùng sửa một kỳ: người lưu trước được giữ; người lưu sau được báo, bảng tải bản mới và giữ các ô họ đang sửa để lưu lại. Các quy tắc khoa chưa xác nhận đều có nhãn "giả định" và nhiều quy tắc mặc định tắt. Danh sách: [docs/02_clinical_constraints.md](docs/02_clinical_constraints.md) mục 4b.
+
+Chưa làm (cần thông tin hoặc phê duyệt): file nhập SAP đúng định dạng (KHTH chưa gửi định dạng; hiện có CSV dạng bảng dài), thông báo qua email/Zalo, đăng nhập SSO, lịch ngoại trú và lịch bác sĩ theo cấu trúc thật, mở app ra mạng.
+
 ## Kiểm tra
 
 ```bash
 .venv/bin/python -m pytest -q
 ```
 
-Kết quả đúng là 74 test pass, mất khoảng 1,5–2 phút. Nếu Windows báo `PermissionError`, thêm `--basetemp .pytest_tmp`.
+Kết quả đúng là 98 test pass, mất khoảng 4–5 phút. Nếu Windows báo `PermissionError`, thêm `--basetemp .pytest_tmp`.
 
 ## Cấu trúc thư mục
 
@@ -126,6 +140,8 @@ roster_core/      Lõi xếp lịch: ràng buộc CP-SAT, mục tiêu, giải th
 io_excel/         Đọc và ghi file Excel theo mẫu lịch, giữ công thức và màu
 cli/xep_lich.py   Chạy bằng dòng lệnh (--kiem-tra để kiểm tra lịch có sẵn)
 app/              Màn hình Streamlit, bảng sửa như Excel (grid/), setup.bat, run.bat, run.sh
+                  store.py = CSDL SQLite (giao dịch, tự nâng cấp CSDL cũ, sao lưu);
+                  domain.py = nghiệp vụ và quyền (kiểm tra ở máy chủ); service.py = nối với lõi và Excel
 rulesets/         Quy tắc và trọng số, mỗi khoa một file: khoa_san_dieu_duong.json (đã khảo sát),
                   khoa_*_gia_lap.json (5 khoa giả lập, nhóm tự đặt, chưa khoa nào xác nhận),
                   bac_si_gia_lap.json, duoc_si_gia_lap.json (lịch Bác sĩ, Dược sĩ giả lập),

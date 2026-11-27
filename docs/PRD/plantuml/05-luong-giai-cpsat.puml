@@ -1,0 +1,34 @@
+@startuml
+skinparam defaultFontName Arial
+skinparam defaultFontSize 15
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 180
+skinparam padding 4
+hide footbox
+' Luồng xếp lịch với OR-Tools CP-SAT
+start
+:Nhận Problem đã chuẩn hóa;
+:Kiểm tra nhanh điều kiện đầu vào;
+if (Có lý do vô nghiệm sớm?) then (Có)
+  :Trả INFEASIBLE\nkèm giải thích kiểm tra nhanh;
+  stop
+else (Không)
+  :Dựng biến và ràng buộc đang bật\n(theo nhu cầu từng ngày và cấu hình giờ tối thiểu);
+  :Nếu áp dụng cọc, mỗi người trong tua thường\ncó đúng một chỗ; ngày tăng nhu cầu có người bổ sung;
+  :Gắn hàm mục tiêu có trọng số;
+  :Chạy CP-SAT theo giới hạn thời gian,\nsố luồng và seed cấu hình;
+endif
+if (OPTIMAL hoặc FEASIBLE?) then (Có)
+  :Ghép lưới và giữ ô đã điền;
+  :Bên gọi kiểm tra lưới bằng validator độc lập\nkhi có lưới kết quả;
+else (Không)
+  if (INFEASIBLE?) then (Có)
+    :Chạy mô hình chẩn đoán có độ nới\nvà trả các lý do tìm được;
+  else (Không)
+    :Trả UNKNOWN hoặc MODEL_INVALID\nkhông có lưới;
+  endif
+endif
+stop
+@enduml
